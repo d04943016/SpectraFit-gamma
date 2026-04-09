@@ -246,8 +246,8 @@ def load_example():
     session['fit_results'] = None
 
     cavity_files = [
-        (0, 'cavity_modified_spectrum_blue.txt', 'Blue TADF'),
-        (1, 'cavity_modified_spectrum_red.txt', 'Orange-Red Phosphor'),
+        (0, 'cavity_modified_spectrum_blue.txt', 'Emitter 1'),
+        (1, 'cavity_modified_spectrum_red.txt', 'Emitter 2'),
     ]
     for emitter_index, filename, emitter_name in cavity_files:
         filepath = os.path.join(_EXAMPLE_DIR, filename)
@@ -276,7 +276,7 @@ def load_example():
             'intensity': intensity.tolist(),
         }
 
-    session['emitter_names'] = ['Blue TADF', 'Orange-Red Phosphor']
+    session['emitter_names'] = ['Emitter 1', 'Emitter 2']
 
     return jsonify({
         'emitter_count': 2,
