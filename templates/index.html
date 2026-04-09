@@ -411,8 +411,9 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
         <input type="number" id="legendFont" class="form-input" min="6" max="32" value="11" onchange="onSettingChange()">
         <div class="form-label" style="margin-top:4px">Font Weight</div>
         <select id="fontWeight" class="form-input" onchange="onSettingChange()">
-          <option value="normal" selected>Normal</option>
-          <option value="bold">Bold</option>
+          <option value="400" selected>Normal</option>
+          <option value="500">Medium</option>
+          <option value="700">Bold</option>
         </select>
         <div class="sec-gap"></div>
       </div>
@@ -455,28 +456,16 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
         <div class="sec-gap"></div>
       </div>
 
-      <!-- 5. Trace Styles — Overview -->
-      <div class="acc-header" id="accHdrOvTrace" onclick="toggleAcc('accBodyOvTrace','accHdrOvTrace')">
+      <!-- 5. Trace Styles (switches with active mid tab) -->
+      <div class="acc-header" id="accHdrTrace" onclick="toggleAcc('accBodyTrace','accHdrTrace')">
         <span class="arrow">&#9660;</span>
-        <span class="acc-title">Trace Styles — Overview</span>
+        <span class="acc-title">Trace Styles</span>
       </div>
-      <div class="acc-body" id="accBodyOvTrace">
+      <div class="acc-body" id="accBodyTrace">
         <div id="overviewTraceStyles">
           <p style="font-size:.78rem;color:var(--text-muted)">Run fit to populate.</p>
         </div>
-        <div class="sec-gap"></div>
-      </div>
-
-      <!-- 6. Trace Styles — Detail -->
-      <div class="acc-header" id="accHdrDtTrace" onclick="toggleAcc('accBodyDtTrace','accHdrDtTrace')">
-        <span class="arrow">&#9660;</span>
-        <span class="acc-title">Trace Styles — Detail</span>
-      </div>
-      <div class="acc-body" id="accBodyDtTrace">
-        <div id="detailTraceStyles">
-          <p style="font-size:.78rem;color:var(--text-muted)">Run fit to populate.</p>
-        </div>
-        <div class="sec-gap"></div>
+        <div id="detailTraceStyles" style="display:none"></div>
       </div>
 
     </div>
@@ -1036,7 +1025,7 @@ function getSettings() {
     axisLabelFont: parseInt($('axisLabelFont')?.value) || 14,
     tickFont: parseInt($('tickFont')?.value) || 12,
     legendFont: parseInt($('legendFont')?.value) || 11,
-    fontWeight: $('fontWeight')?.value || 'normal',
+    fontWeight: parseInt($('fontWeight')?.value) || 400,
     exportWidth: parseInt($('exportWidth')?.value) || 1600,
     pubMode: $('pubMode')?.checked || false,
     ovXMin: parseFloat($('ovXMin')?.value) || undefined,
@@ -1098,12 +1087,13 @@ function renderOverviewChart(data, cfg) {
   const gridColor = pubMode ? '#cccccc' : (dark ? '#2e3250' : '#d0d3e8');
 
   const [w, h] = getAspectDimensions(cfg.aspectRatio);
+  const fw = cfg.fontWeight;
 
   const layout = {
-    title: { text: 'Overview: All EL Spectra', font: { size: cfg.titleFont, color: textColor, weight: cfg.fontWeight } },
+    title: { text: 'Overview: All EL Spectra', font: { size: cfg.titleFont, color: textColor, weight: fw } },
     xaxis: {
-      title: { text: 'Wavelength (nm)', font: { size: cfg.axisLabelFont, color: textColor } },
-      tickfont: { size: cfg.tickFont, color: textColor },
+      title: { text: 'Wavelength (nm)', font: { size: cfg.axisLabelFont, color: textColor, weight: fw } },
+      tickfont: { size: cfg.tickFont, color: textColor, weight: fw },
       gridcolor: gridColor,
       linecolor: textColor,
       linewidth: cfg.frameWidth,
@@ -1111,15 +1101,15 @@ function renderOverviewChart(data, cfg) {
       range: [cfg.ovXMin, cfg.ovXMax],
     },
     yaxis: {
-      title: { text: 'Intensity (a.u.)', font: { size: cfg.axisLabelFont, color: textColor } },
-      tickfont: { size: cfg.tickFont, color: textColor },
+      title: { text: 'Intensity (a.u.)', font: { size: cfg.axisLabelFont, color: textColor, weight: fw } },
+      tickfont: { size: cfg.tickFont, color: textColor, weight: fw },
       gridcolor: gridColor,
       linecolor: textColor,
       linewidth: cfg.frameWidth,
       mirror: true,
       range: [cfg.ovYMin, cfg.ovYMax],
     },
-    legend: { font: { size: cfg.legendFont, color: textColor } },
+    legend: { font: { size: cfg.legendFont, color: textColor, weight: fw } },
     paper_bgcolor: bgColor,
     plot_bgcolor: bgColor,
     margin: { t: 50, r: 30, b: 60, l: 70 },
@@ -1196,12 +1186,13 @@ function renderDetailChart(data, selectedIndex, cfg) {
   ).join(', ');
 
   const [w, h] = getAspectDimensions(cfg.aspectRatio);
+  const fw = cfg.fontWeight;
 
   const layout = {
-    title: { text: `Detail: ${result.label}`, font: { size: cfg.titleFont, color: textColor, weight: cfg.fontWeight } },
+    title: { text: `Detail: ${result.label}`, font: { size: cfg.titleFont, color: textColor, weight: fw } },
     xaxis: {
-      title: { text: 'Wavelength (nm)', font: { size: cfg.axisLabelFont, color: textColor } },
-      tickfont: { size: cfg.tickFont, color: textColor },
+      title: { text: 'Wavelength (nm)', font: { size: cfg.axisLabelFont, color: textColor, weight: fw } },
+      tickfont: { size: cfg.tickFont, color: textColor, weight: fw },
       gridcolor: gridColor,
       linecolor: textColor,
       linewidth: cfg.frameWidth,
@@ -1209,8 +1200,8 @@ function renderDetailChart(data, selectedIndex, cfg) {
       range: [cfg.dtXMin, cfg.dtXMax],
     },
     yaxis: {
-      title: { text: 'Intensity (a.u.)', font: { size: cfg.axisLabelFont, color: textColor } },
-      tickfont: { size: cfg.tickFont, color: textColor },
+      title: { text: 'Intensity (a.u.)', font: { size: cfg.axisLabelFont, color: textColor, weight: fw } },
+      tickfont: { size: cfg.tickFont, color: textColor, weight: fw },
       gridcolor: gridColor,
       linecolor: textColor,
       linewidth: cfg.frameWidth,
@@ -1218,8 +1209,8 @@ function renderDetailChart(data, selectedIndex, cfg) {
       domain: [0.25, 1],
     },
     yaxis2: {
-      title: { text: 'Residual', font: { size: cfg.axisLabelFont * 0.85, color: textColor } },
-      tickfont: { size: cfg.tickFont, color: textColor },
+      title: { text: 'Residual', font: { size: cfg.axisLabelFont * 0.85, color: textColor, weight: fw } },
+      tickfont: { size: cfg.tickFont, color: textColor, weight: fw },
       gridcolor: gridColor,
       linecolor: textColor,
       linewidth: cfg.frameWidth,
@@ -1227,12 +1218,12 @@ function renderDetailChart(data, selectedIndex, cfg) {
       zeroline: true,
       zerolinecolor: gridColor,
     },
-    legend: { font: { size: cfg.legendFont, color: textColor } },
+    legend: { font: { size: cfg.legendFont, color: textColor, weight: fw } },
     annotations: [{
       x: 0.02, y: 0.98, xref: 'paper', yref: 'paper',
       text: gammaText + `<br>R\u00B2 = ${result.r_squared.toFixed(6)}`,
       showarrow: false,
-      font: { size: cfg.legendFont, color: textColor },
+      font: { size: cfg.legendFont, color: textColor, weight: fw },
       bgcolor: bgColor,
       bordercolor: gridColor,
       borderwidth: 1,
@@ -1324,6 +1315,19 @@ function switchMidTab(tabId, btn) {
   document.querySelectorAll('.mid-tab').forEach(t => t.classList.remove('active'));
   $(tabId).classList.add('active');
   btn.classList.add('active');
+  // Switch trace styles to match active tab
+  const ovTs = $('overviewTraceStyles');
+  const dtTs = $('detailTraceStyles');
+  if (tabId === 'tabOverviewContent') {
+    if (ovTs) ovTs.style.display = '';
+    if (dtTs) dtTs.style.display = 'none';
+  } else if (tabId === 'tabDetailContent') {
+    if (ovTs) ovTs.style.display = 'none';
+    if (dtTs) dtTs.style.display = '';
+  } else {
+    if (ovTs) ovTs.style.display = 'none';
+    if (dtTs) dtTs.style.display = 'none';
+  }
   // Trigger resize for Plotly charts to render correctly when tab becomes visible
   setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
   // Re-render the chart in the newly visible tab
