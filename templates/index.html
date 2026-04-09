@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>White OLED EL Spectrum Fitter</title>
+<script src="https://cdn.plot.ly/plotly-2.35.0.min.js"></script>
+<style>
+/* ── Reset ─────────────────────────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Oxygen,Ubuntu,sans-serif;
+     font-size:14px;-webkit-font-smoothing:antialiased}
+button{cursor:pointer;font:inherit}
+input{font:inherit}
+
+/* ── Theme Variables ───────────────────────────────────────────────────────── */
+body.dark {
+  --accent:#4f8ef7; --bg-page:#0f1117; --bg-card:#1a1d27;
+  --bg-input:#22263a; --border:#2e3250; --text-main:#e4e6f0;
+  --text-muted:#8b8fa8; --text-label:#b0b4cc; --shadow:rgba(0,0,0,0.45);
+  --accent-hover:#3a7ae8; --accent-soft:rgba(79,142,247,0.12);
+  --danger:#ef4444; --danger-bg:rgba(239,68,68,0.12);
+  --success:#22c55e; --warn:#f59e0b; --warn-bg:rgba(245,158,11,0.10);
+  --bg-hover:#252838; --bg-active:#2a2e42;
+}
+body.light {
+  --accent:#2563eb; --bg-page:#f0f2f8; --bg-card:#ffffff;
+  --bg-input:#f5f6fa; --border:#d0d3e8; --text-main:#1a1d27;
+  --text-muted:#6b6f8a; --text-label:#3a3e58; --shadow:rgba(0,0,0,0.12);
+  --accent-hover:#1d4ed8; --accent-soft:rgba(37,99,235,0.10);
+  --danger:#dc2626; --danger-bg:rgba(220,38,38,0.08);
+  --success:#16a34a; --warn:#d97706; --warn-bg:rgba(217,119,6,0.08);
+  --bg-hover:#e8eaf2; --bg-active:#dde0ec;
+}
+body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
+
+/* ── Header ────────────────────────────────────────────────────────────────── */
+.header{display:flex;align-items:center;height:54px;padding:0 1rem;
+        background:var(--bg-card);border-bottom:1px solid var(--border);gap:.6rem;flex-shrink:0}
+.header-title{font-size:1.05rem;font-weight:700;white-space:nowrap}
+.header-subtitle{font-size:.78rem;color:var(--text-muted);white-space:nowrap;margin-left:.3rem}
+.header-spacer{flex:1}
+.hdr-btn{background:none;border:1px solid var(--border);color:var(--text-main);
+         padding:4px 10px;border-radius:6px;font-size:.82rem;transition:background .15s,border-color .15s}
+.hdr-btn:hover{background:var(--bg-hover);border-color:var(--accent)}
+.hdr-btn.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+
+/* ── Three-Column Layout ──────────────────────────────────────────────────── */
+.layout{display:flex;height:calc(100vh - 54px);overflow:hidden}
+.col-panel{flex-shrink:0;background:var(--bg-card);overflow:hidden;transition:width .22s ease}
+.col-panel.left{width:290px;border-right:1px solid var(--border)}
+.col-panel.right{width:304px;border-left:1px solid var(--border)}
+.col-panel.collapsed{width:0 !important}
+.panel-content{height:100%;overflow-y:auto;overflow-x:hidden;padding:.8rem .9rem 2.5rem}
+.col-panel.left .panel-content{width:290px}
+.col-panel.right .panel-content{width:304px}
+.mid-panel{flex:1 1 0;min-width:0;overflow-y:auto;padding:.65rem .85rem}
+
+/* ── Resize Handles ────────────────────────────────────────────────────────── */
+.resize-handle{width:5px;cursor:col-resize;background:transparent;flex-shrink:0;
+               position:relative;z-index:10;transition:background .15s}
+.resize-handle:hover,.resize-handle.dragging{background:var(--accent)}
+.resize-handle::after{content:'';position:absolute;top:0;bottom:0;left:-3px;right:-3px}
+
+/* ── Accordion ─────────────────────────────────────────────────────────────── */
+.acc-header{display:flex;align-items:center;gap:.45rem;padding:.55rem 0;cursor:pointer;
+            user-select:none;border-bottom:1px solid var(--border);margin-bottom:.55rem}
+.acc-header .arrow{font-size:.7rem;transition:transform .2s;color:var(--text-muted)}
+.acc-header.closed .arrow{transform:rotate(-90deg)}
+.acc-header .acc-title{font-size:.88rem;font-weight:600;color:var(--text-label)}
+.acc-body{overflow:hidden;transition:max-height .25s ease}
+.acc-body.collapsed{max-height:0 !important;overflow:hidden;padding:0}
+
+/* ── Form Controls ─────────────────────────────────────────────────────────── */
+.form-label{display:block;font-size:.78rem;color:var(--text-label);margin-bottom:3px;font-weight:500}
+.form-input{width:100%;padding:5px 8px;background:var(--bg-input);border:1px solid var(--border);
+            border-radius:5px;color:var(--text-main);font-size:.84rem;outline:none;transition:border-color .15s}
+.form-input:focus{border-color:var(--accent)}
+.form-input::placeholder{color:var(--text-muted)}
+
+/* spinner */
+.spinner-wrap{display:flex;align-items:center;gap:6px}
+.spinner-wrap .form-input{width:52px;text-align:center;-moz-appearance:textfield}
+.spinner-wrap .form-input::-webkit-inner-spin-button,
+.spinner-wrap .form-input::-webkit-outer-spin-button{-webkit-appearance:none}
+.spin-btn{width:26px;height:26px;display:flex;align-items:center;justify-content:center;
+          background:var(--bg-input);border:1px solid var(--border);border-radius:5px;
+          color:var(--text-main);font-size:1rem;transition:background .12s}
+.spin-btn:hover{background:var(--bg-hover);border-color:var(--accent)}
+
+/* ── Buttons ───────────────────────────────────────────────────────────────── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;
+     padding:6px 14px;border-radius:6px;font-size:.84rem;font-weight:500;
+     border:1px solid transparent;transition:background .15s,opacity .15s,border-color .15s}
+.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn-primary:hover:not(:disabled){background:var(--accent-hover)}
+.btn-outline{background:transparent;color:var(--accent);border-color:var(--accent)}
+.btn-outline:hover:not(:disabled){background:var(--accent-soft)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-sm{padding:4px 10px;font-size:.78rem}
+.btn-block{width:100%}
+.btn-upload{background:var(--bg-input);border:1px dashed var(--border);color:var(--text-label);
+            padding:8px 12px;border-radius:6px;font-size:.82rem;width:100%;text-align:center;
+            transition:border-color .15s,background .15s;cursor:pointer}
+.btn-upload:hover{border-color:var(--accent);background:var(--accent-soft)}
+
+/* ── Tooltip / Badge System ────────────────────────────────────────────────── */
+.badge-row{display:flex;align-items:center;gap:5px;margin-top:4px;flex-wrap:wrap}
+.tip-badge{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:4px;
+           font-size:.72rem;cursor:default;position:relative}
+.info-tip{background:var(--accent-soft);color:var(--accent)}
+.warn-tip{background:var(--warn-bg);color:var(--warn);display:none}
+.warn-tip.show{display:inline-flex}
+.tip-badge .tip-icon{font-size:.72rem;font-weight:700}
+.tooltip-popup{position:fixed;z-index:9999;max-width:300px;padding:8px 12px;border-radius:6px;
+               font-size:.78rem;line-height:1.4;background:var(--bg-card);color:var(--text-main);
+               border:1px solid var(--border);box-shadow:0 4px 16px var(--shadow);pointer-events:none;
+               opacity:0;transition:opacity .15s}
+.tooltip-popup.show{opacity:1}
+
+/* ── File List Items ───────────────────────────────────────────────────────── */
+.file-item{display:flex;align-items:center;gap:6px;padding:4px 0;font-size:.82rem}
+.file-item .file-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+                      color:var(--text-main)}
+.file-item .file-label-input{flex:1;min-width:0;padding:2px 6px;background:var(--bg-input);
+                             border:1px solid var(--border);border-radius:4px;color:var(--text-main);
+                             font-size:.8rem;outline:none}
+.file-item .file-label-input:focus{border-color:var(--accent)}
+.remove-btn{background:none;border:none;color:var(--text-muted);font-size:.9rem;padding:2px 4px;
+            border-radius:3px;transition:color .12s,background .12s}
+.remove-btn:hover{color:var(--danger);background:var(--danger-bg)}
+
+/* ── Emitter Block ─────────────────────────────────────────────────────────── */
+.emitter-block{margin-bottom:.8rem;padding:.55rem .6rem;background:var(--bg-input);
+               border-radius:6px;border:1px solid var(--border)}
+.emitter-block .emitter-idx{font-size:.72rem;color:var(--text-muted);font-weight:600;
+                            text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.emitter-block .form-input{margin-bottom:5px}
+.cavity-filename{display:flex;align-items:center;gap:5px;font-size:.8rem;color:var(--success);
+                 padding:3px 0}
+.cavity-filename .fname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ── Error Alert ───────────────────────────────────────────────────────────── */
+.error-alert{background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger);
+             border-radius:6px;padding:8px 12px;font-size:.82rem;margin-top:.5rem;display:none}
+.error-alert.show{display:block}
+
+/* ── Middle Panel Placeholder ──────────────────────────────────────────────── */
+.pre-calc-msg{display:flex;flex-direction:column;align-items:center;justify-content:center;
+              height:100%;color:var(--text-muted);gap:1rem;text-align:center}
+.pre-calc-msg .placeholder-icon{font-size:3rem;opacity:.35}
+.pre-calc-msg .placeholder-text{font-size:.95rem;max-width:340px;line-height:1.5}
+
+/* ── Results Area (stubs for Task 9) ───────────────────────────────────────── */
+#resultsArea{display:none}
+.summary-bar{display:flex;flex-wrap:wrap;gap:.6rem;padding:.6rem .8rem;background:var(--bg-input);
+             border-radius:8px;margin-bottom:.8rem;font-size:.82rem;color:var(--text-label)}
+.summary-bar .sb-item{display:flex;align-items:center;gap:4px}
+.summary-bar .sb-val{font-weight:600;color:var(--text-main)}
+
+/* ── Loading spinner ───────────────────────────────────────────────────────── */
+.spinner-inline{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.3);
+                border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Checkbox ──────────────────────────────────────────────────────────────── */
+.cb{width:15px;height:15px;accent-color:var(--accent);cursor:pointer;flex-shrink:0}
+
+/* ── Section gap ───────────────────────────────────────────────────────────── */
+.sec-gap{height:.8rem}
+
+/* ── Scrollbar styling ─────────────────────────────────────────────────────── */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--text-muted)}
+
+/* ── Modal ─────────────────────────────────────────────────────────────────── */
+.modal-overlay{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.55);
+               display:none;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal-box{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;
+           padding:1.5rem;max-width:520px;width:90%;max-height:80vh;overflow-y:auto;
+           box-shadow:0 8px 32px var(--shadow)}
+.modal-box h2{font-size:1.1rem;margin-bottom:.6rem}
+.modal-box p{font-size:.88rem;color:var(--text-label);line-height:1.55;margin-bottom:.5rem}
+.modal-close{float:right;background:none;border:none;font-size:1.2rem;color:var(--text-muted);
+             cursor:pointer;padding:2px 6px}
+.modal-close:hover{color:var(--text-main)}
+
+/* ── Right panel stub ──────────────────────────────────────────────────────── */
+.right-panel-header{font-size:.92rem;font-weight:600;color:var(--text-label);padding-bottom:.5rem;
+                    border-bottom:1px solid var(--border);margin-bottom:.5rem}
+</style>
+</head>
+<body class="dark">
+
+<!-- ── Header ──────────────────────────────────────────────────────────────── -->
+<div class="header">
+  <span class="header-title">White OLED EL Spectrum Fitter</span>
+  <span class="header-subtitle">Wei-Kai Lee &mdash; CCWu Lab, NTU</span>
+  <div class="header-spacer"></div>
+  <button class="hdr-btn" onclick="showAbout()" title="About">About</button>
+  <button class="hdr-btn" id="themeBtn" onclick="toggleTheme()" title="Toggle theme">&#9790;</button>
+  <button class="hdr-btn active" id="leftToggle" onclick="toggleLeft()" title="Toggle left panel">&#9776; Left</button>
+  <button class="hdr-btn active" id="rightToggle" onclick="toggleRight()" title="Toggle right panel">Right &#9776;</button>
+</div>
+
+<!-- ── Layout ──────────────────────────────────────────────────────────────── -->
+<div class="layout">
+
+  <!-- Left Panel -->
+  <div class="col-panel left" id="left_panel">
+    <div class="panel-content">
+
+      <!-- Accordion 1: Emitter Setup -->
+      <div class="acc-header" id="accHdrEmitter" onclick="toggleAcc('accBodyEmitter','accHdrEmitter')">
+        <span class="arrow">&#9660;</span>
+        <span class="acc-title">Emitter Setup</span>
+      </div>
+      <div class="acc-body" id="accBodyEmitter">
+        <div class="form-label">Number of emitters</div>
+        <div class="spinner-wrap" style="margin-bottom:8px">
+          <button class="spin-btn" onclick="changeEmitterCount(-1)">&#8722;</button>
+          <input type="number" id="emitterCount" class="form-input" value="2" min="2" max="6"
+                 onchange="onEmitterCountChange()">
+          <button class="spin-btn" onclick="changeEmitterCount(1)">+</button>
+        </div>
+        <div class="badge-row">
+          <span class="tip-badge info-tip"
+                onmouseenter="showTooltip(event,'Each emitter needs a cavity-modified emission spectrum computed for this device structure.')"
+                onmouseleave="hideTooltip()">
+            <span class="tip-icon">i</span> info
+          </span>
+        </div>
+        <div class="sec-gap"></div>
+        <div id="emitterBlocks"></div>
+      </div>
+
+      <!-- Accordion 2: EL Spectra -->
+      <div class="acc-header" id="accHdrEL" onclick="toggleAcc('accBodyEL','accHdrEL')">
+        <span class="arrow">&#9660;</span>
+        <span class="acc-title">EL Spectra</span>
+      </div>
+      <div class="acc-body" id="accBodyEL">
+        <button class="btn-upload" onclick="$('elFileInput').click()">
+          &#128194; Upload EL Spectra
+        </button>
+        <input type="file" id="elFileInput" multiple accept=".txt,.csv,.xlsx" style="display:none"
+               onchange="uploadElSpectra()">
+        <div class="badge-row" style="margin-top:5px">
+          <span class="tip-badge info-tip"
+                onmouseenter="showTooltip(event,'Experimental white OLED electroluminescence spectra at different bias voltages.')"
+                onmouseleave="hideTooltip()">
+            <span class="tip-icon">i</span> info
+          </span>
+          <span class="tip-badge warn-tip" id="elWarnTip">
+            <span class="tip-icon">!</span> <span id="elWarnText">error</span>
+          </span>
+        </div>
+        <div class="sec-gap"></div>
+        <div id="elFileList"></div>
+      </div>
+
+      <!-- Accordion 3: Analysis -->
+      <div class="acc-header" id="accHdrAnalysis" onclick="toggleAcc('accBodyAnalysis','accHdrAnalysis')">
+        <span class="arrow">&#9660;</span>
+        <span class="acc-title">Analysis</span>
+      </div>
+      <div class="acc-body" id="accBodyAnalysis">
+        <button class="btn btn-outline btn-block" onclick="loadExample()" style="margin-bottom:6px">
+          Load Example
+        </button>
+        <button class="btn btn-primary btn-block" id="fitBtn" onclick="runFit()" disabled
+                style="margin-bottom:6px">
+          Fit
+        </button>
+        <button class="btn btn-outline btn-block" id="downloadBtn" onclick="downloadResults()" disabled>
+          Download Results (.csv)
+        </button>
+        <div class="error-alert" id="errorAlert"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Left resize handle -->
+  <div class="resize-handle" id="left_resize"></div>
+
+  <!-- Middle Panel -->
+  <div class="mid-panel" id="mid_panel">
+    <div class="pre-calc-msg" id="preCalcMsg">
+      <div class="placeholder-icon">&#128202;</div>
+      <div class="placeholder-text">
+        Upload cavity-modified spectra and EL spectra to begin
+      </div>
+    </div>
+    <div id="resultsArea">
+      <div class="summary-bar" id="summaryBar"></div>
+      <div id="overviewChart"></div>
+      <div class="sec-gap"></div>
+      <div id="detailSection">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+          <span class="form-label" style="margin:0">Detail view:</span>
+          <select id="detailSelect" class="form-input" style="width:auto;min-width:120px"
+                  onchange="onSettingChange()"></select>
+        </div>
+        <div id="detailChart"></div>
+      </div>
+      <div class="sec-gap"></div>
+      <div id="resultsTableWrap"></div>
+    </div>
+  </div>
+
+  <!-- Right resize handle -->
+  <div class="resize-handle" id="right_resize"></div>
+
+  <!-- Right Panel -->
+  <div class="col-panel right" id="right_panel">
+    <div class="panel-content">
+      <div class="right-panel-header">Figure Controls</div>
+      <p style="font-size:.82rem;color:var(--text-muted)">Controls will appear after fitting.</p>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── About Modal ─────────────────────────────────────────────────────────── -->
+<div class="modal-overlay" id="aboutModal">
+  <div class="modal-box">
+    <button class="modal-close" onclick="hideAbout()">&times;</button>
+    <h2>White OLED EL Spectrum Fitter</h2>
+    <p><strong>Wei-Kai Lee</strong> &mdash; CCWu Lab, National Taiwan University</p>
+    <p>
+      Decomposes white OLED electroluminescence spectra into individual emitter contributions,
+      extracting exciton partition ratios (&gamma;) for each emitter with optical microcavity effects
+      taken into account.
+    </p>
+    <p>
+      Based on the methodology in:<br>
+      CCWu 2022, <em>Organic Electronics</em> <strong>104</strong>, 106474.
+    </p>
+    <p style="color:var(--text-muted);font-size:.8rem;margin-top:.8rem">
+      Built with Flask + Plotly.js
+    </p>
+  </div>
+</div>
+
+<!-- ── Tooltip Container ───────────────────────────────────────────────────── -->
+<div class="tooltip-popup" id="tooltipPopup"></div>
+
+<!-- ── JavaScript ──────────────────────────────────────────────────────────── -->
+<script>
+/* ── Helpers ───────────────────────────────────────────────────────────────── */
+const $ = id => document.getElementById(id);
+let sessionId = null;
+let _lastFitData = null;
+
+/* ── Session ───────────────────────────────────────────────────────────────── */
+async function initSession() {
+  const saved = localStorage.getItem('woled_session_id');
+  if (saved) { sessionId = saved; return; }
+  try {
+    const resp = await fetch('/init_session', { method: 'POST' });
+    const data = await resp.json();
+    sessionId = data.session_id;
+    localStorage.setItem('woled_session_id', sessionId);
+  } catch (e) {
+    console.error('Failed to init session:', e);
+    sessionId = '_default';
+  }
+}
+
+function apiGet(url) {
+  const sep = url.includes('?') ? '&' : '?';
+  return fetch(url + sep + 'session_id=' + encodeURIComponent(sessionId));
+}
+
+function apiPost(url, data) {
+  const payload = Object.assign({}, data || {}, { session_id: sessionId });
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
+function apiFormPost(url, fd) {
+  fd.append('session_id', sessionId);
+  return fetch(url, { method: 'POST', body: fd });
+}
+
+/* ── Theme ─────────────────────────────────────────────────────────────────── */
+function applyTheme(theme) {
+  document.body.className = theme;
+  $('themeBtn').innerHTML = theme === 'dark' ? '&#9790;' : '&#9788;';
+  localStorage.setItem('woled_theme', theme);
+}
+
+function toggleTheme() {
+  const next = document.body.classList.contains('dark') ? 'light' : 'dark';
+  applyTheme(next);
+  if (_lastFitData) renderResults(_lastFitData);
+}
+
+(function initTheme() {
+  const saved = localStorage.getItem('woled_theme');
+  applyTheme(saved || 'dark');
+})();
+
+/* ── Panels ────────────────────────────────────────────────────────────────── */
+let leftOpen = true, rightOpen = true;
+
+function toggleLeft() {
+  leftOpen = !leftOpen;
+  $('left_panel').classList.toggle('collapsed', !leftOpen);
+  $('leftToggle').classList.toggle('active', leftOpen);
+  smoothResize(250);
+}
+
+function toggleRight() {
+  rightOpen = !rightOpen;
+  $('right_panel').classList.toggle('collapsed', !rightOpen);
+  $('rightToggle').classList.toggle('active', rightOpen);
+  smoothResize(250);
+}
+
+function smoothResize(ms) {
+  const end = Date.now() + ms;
+  (function tick() {
+    window.dispatchEvent(new Event('resize'));
+    if (Date.now() < end) requestAnimationFrame(tick);
+  })();
+}
+
+function initPanelResize() {
+  setupHandle($('left_resize'), $('left_panel'), 'left');
+  setupHandle($('right_resize'), $('right_panel'), 'right');
+}
+
+function setupHandle(handle, panel, side) {
+  let startX, startW;
+  handle.addEventListener('mousedown', e => {
+    e.preventDefault();
+    startX = e.clientX;
+    startW = panel.offsetWidth;
+    handle.classList.add('dragging');
+    const onMove = ev => {
+      const dx = side === 'left' ? ev.clientX - startX : startX - ev.clientX;
+      let newW = Math.max(180, Math.min(500, startW + dx));
+      panel.style.width = newW + 'px';
+      panel.querySelector('.panel-content').style.width = newW + 'px';
+      if (newW <= 40) {
+        if (side === 'left' && leftOpen) toggleLeft();
+        if (side === 'right' && rightOpen) toggleRight();
+      } else {
+        if (side === 'left' && !leftOpen) { leftOpen = true; panel.classList.remove('collapsed'); $('leftToggle').classList.add('active'); }
+        if (side === 'right' && !rightOpen) { rightOpen = true; panel.classList.remove('collapsed'); $('rightToggle').classList.add('active'); }
+      }
+      window.dispatchEvent(new Event('resize'));
+    };
+    const onUp = () => {
+      handle.classList.remove('dragging');
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  });
+}
+
+/* ── Accordion ─────────────────────────────────────────────────────────────── */
+function toggleAcc(bodyId, hdrId) {
+  const body = $(bodyId);
+  const hdr = $(hdrId);
+  const closing = !hdr.classList.contains('closed');
+  hdr.classList.toggle('closed', closing);
+  body.classList.toggle('collapsed', closing);
+}
+
+/* ── Tooltip ───────────────────────────────────────────────────────────────── */
+let _tooltipTimer = null;
+function showTooltip(e, text) {
+  const tip = $('tooltipPopup');
+  tip.textContent = text;
+  tip.classList.add('show');
+  const rect = e.target.getBoundingClientRect();
+  let left = rect.left;
+  let top = rect.bottom + 6;
+  if (left + 300 > window.innerWidth) left = window.innerWidth - 310;
+  if (top + 80 > window.innerHeight) top = rect.top - 46;
+  tip.style.left = left + 'px';
+  tip.style.top = top + 'px';
+}
+
+function hideTooltip() {
+  $('tooltipPopup').classList.remove('show');
+}
+
+/* ── About Modal ───────────────────────────────────────────────────────────── */
+function showAbout() { $('aboutModal').classList.add('show'); }
+function hideAbout() { $('aboutModal').classList.remove('show'); }
+$('aboutModal').addEventListener('click', e => { if (e.target === $('aboutModal')) hideAbout(); });
+
+/* ── Emitter Setup ─────────────────────────────────────────────────────────── */
+function changeEmitterCount(delta) {
+  const inp = $('emitterCount');
+  let v = parseInt(inp.value) + delta;
+  v = Math.max(2, Math.min(6, v));
+  inp.value = v;
+  onEmitterCountChange();
+}
+
+function onEmitterCountChange() {
+  const n = parseInt($('emitterCount').value) || 2;
+  const container = $('emitterBlocks');
+  // Preserve existing names
+  const existing = [];
+  container.querySelectorAll('.emitter-name-input').forEach(inp => existing.push(inp.value));
+
+  let html = '';
+  for (let i = 0; i < n; i++) {
+    const name = existing[i] || ('Emitter ' + (i + 1));
+    const fileId = 'cavityFile_' + i;
+    const displayId = 'cavityDisplay_' + i;
+    const warnId = 'cavityWarn_' + i;
+    html += `
+      <div class="emitter-block" id="emitterBlock_${i}">
+        <div class="emitter-idx">Emitter ${i + 1}</div>
+        <input type="text" class="form-input emitter-name-input" id="emitterName_${i}"
+               value="${escHtml(name)}" placeholder="Emitter name"
+               onchange="updateEmitterName(${i})">
+        <div id="${displayId}" style="display:none">
+          <div class="cavity-filename">
+            <span class="fname" id="cavityFname_${i}"></span>
+            <button class="remove-btn" onclick="removeCavityModifiedSpectrum(${i})" title="Remove">&times;</button>
+          </div>
+        </div>
+        <button class="btn-upload" id="cavityUploadBtn_${i}"
+                onclick="$('${fileId}').click()">
+          &#128196; Upload Cavity-Modified Spectrum
+        </button>
+        <input type="file" id="${fileId}" accept=".txt,.csv,.xlsx" style="display:none"
+               onchange="uploadCavityModifiedSpectrum(${i})">
+        <div class="badge-row">
+          <span class="tip-badge info-tip"
+                onmouseenter="showTooltip(event,'The emission spectrum of this emitter calculated in the device structure, considering microcavity effects.')"
+                onmouseleave="hideTooltip()">
+            <span class="tip-icon">i</span> info
+          </span>
+          <span class="tip-badge warn-tip" id="${warnId}">
+            <span class="tip-icon">!</span> <span id="${warnId}Text">error</span>
+          </span>
+        </div>
+      </div>`;
+  }
+  container.innerHTML = html;
+  checkFitReady();
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function updateEmitterName(i) {
+  // Just keep it in the DOM; read at fit time if needed
+}
+
+async function uploadCavityModifiedSpectrum(emitterIndex) {
+  const fileInput = $('cavityFile_' + emitterIndex);
+  if (!fileInput.files.length) return;
+  const file = fileInput.files[0];
+
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('emitter_index', emitterIndex);
+
+  const warnEl = $('cavityWarn_' + emitterIndex);
+  warnEl.classList.remove('show');
+
+  try {
+    const resp = await apiFormPost('/api/upload_cavity_modified_spectrum', fd);
+    const data = await resp.json();
+    if (!resp.ok) {
+      $('cavityWarn_' + emitterIndex + 'Text').textContent = data.error || 'Upload failed';
+      warnEl.classList.add('show');
+      return;
+    }
+    $('cavityFname_' + emitterIndex).textContent = data.filename;
+    $('cavityDisplay_' + emitterIndex).style.display = '';
+    $('cavityUploadBtn_' + emitterIndex).style.display = 'none';
+    checkFitReady();
+  } catch (e) {
+    $('cavityWarn_' + emitterIndex + 'Text').textContent = 'Network error';
+    warnEl.classList.add('show');
+  }
+  fileInput.value = '';
+}
+
+async function removeCavityModifiedSpectrum(emitterIndex) {
+  try {
+    await apiPost('/api/remove_cavity_modified_spectrum', { emitter_index: emitterIndex });
+  } catch (e) { /* ignore */ }
+  $('cavityDisplay_' + emitterIndex).style.display = 'none';
+  $('cavityUploadBtn_' + emitterIndex).style.display = '';
+  checkFitReady();
+}
+
+/* ── EL Spectra ────────────────────────────────────────────────────────────── */
+let elFiles = {}; // index -> {filename, label, checked}
+
+async function uploadElSpectra() {
+  const fileInput = $('elFileInput');
+  if (!fileInput.files.length) return;
+
+  const fd = new FormData();
+  for (const f of fileInput.files) fd.append('files', f);
+
+  const warnEl = $('elWarnTip');
+  warnEl.classList.remove('show');
+
+  try {
+    const resp = await apiFormPost('/api/upload_el_spectrum', fd);
+    const data = await resp.json();
+    if (data.errors && data.errors.length) {
+      $('elWarnText').textContent = data.errors.join('; ');
+      warnEl.classList.add('show');
+    }
+    if (data.uploaded) {
+      for (const item of data.uploaded) {
+        elFiles[item.index] = { filename: item.filename, label: item.label, checked: true };
+      }
+      renderElFileList();
+      checkFitReady();
+    }
+  } catch (e) {
+    $('elWarnText').textContent = 'Network error';
+    warnEl.classList.add('show');
+  }
+  fileInput.value = '';
+}
+
+function renderElFileList() {
+  const container = $('elFileList');
+  let html = '';
+  const sortedKeys = Object.keys(elFiles).map(Number).sort((a, b) => a - b);
+  for (const idx of sortedKeys) {
+    const f = elFiles[idx];
+    html += `
+      <div class="file-item" id="elItem_${idx}">
+        <input type="checkbox" class="cb" ${f.checked ? 'checked' : ''}
+               onchange="elFiles[${idx}].checked=this.checked">
+        <input type="text" class="file-label-input" value="${escHtml(f.label)}"
+               onchange="updateElLabel(${idx}, this.value)">
+        <button class="remove-btn" onclick="removeElSpectrum(${idx})" title="Remove">&times;</button>
+      </div>`;
+  }
+  container.innerHTML = html;
+}
+
+let _elLabelTimers = {};
+function updateElLabel(index, newLabel) {
+  elFiles[index].label = newLabel;
+  clearTimeout(_elLabelTimers[index]);
+  _elLabelTimers[index] = setTimeout(async () => {
+    try {
+      await apiPost('/api/update_el_label', { index: index, label: newLabel });
+    } catch (e) { /* ignore */ }
+  }, 400);
+}
+
+async function removeElSpectrum(index) {
+  try {
+    await apiPost('/api/remove_el_spectrum', { index: index });
+  } catch (e) { /* ignore */ }
+  delete elFiles[index];
+  renderElFileList();
+  checkFitReady();
+}
+
+/* ── Analysis ──────────────────────────────────────────────────────────────── */
+function checkFitReady() {
+  // Count uploaded cavity spectra
+  let cavityCount = 0;
+  const n = parseInt($('emitterCount').value) || 2;
+  for (let i = 0; i < n; i++) {
+    const disp = $('cavityDisplay_' + i);
+    if (disp && disp.style.display !== 'none') cavityCount++;
+  }
+  const elCount = Object.keys(elFiles).length;
+  $('fitBtn').disabled = !(cavityCount >= 2 && elCount >= 1);
+}
+
+async function loadExample() {
+  const btn = event.target;
+  btn.disabled = true;
+  btn.textContent = 'Loading...';
+
+  try {
+    const resp = await apiPost('/api/load_example');
+    const data = await resp.json();
+    if (!resp.ok) {
+      showError(data.error || 'Failed to load example');
+      btn.disabled = false;
+      btn.textContent = 'Load Example';
+      return;
+    }
+
+    // Update emitter count
+    $('emitterCount').value = data.emitter_count;
+    onEmitterCountChange();
+
+    // Set emitter names and show filenames
+    for (let i = 0; i < data.emitter_names.length; i++) {
+      const nameInput = $('emitterName_' + i);
+      if (nameInput) nameInput.value = data.emitter_names[i];
+    }
+    for (const cs of data.cavity_modified_spectra) {
+      $('cavityFname_' + cs.emitter_index).textContent = cs.filename;
+      $('cavityDisplay_' + cs.emitter_index).style.display = '';
+      $('cavityUploadBtn_' + cs.emitter_index).style.display = 'none';
+    }
+
+    // Populate EL files
+    elFiles = {};
+    for (const el of data.el_spectra) {
+      elFiles[el.index] = { filename: el.filename, label: el.label, checked: true };
+    }
+    renderElFileList();
+    checkFitReady();
+    hideError();
+  } catch (e) {
+    showError('Network error loading example');
+  }
+  btn.disabled = false;
+  btn.textContent = 'Load Example';
+}
+
+async function runFit() {
+  const btn = $('fitBtn');
+  btn.disabled = true;
+  const origHtml = btn.innerHTML;
+  btn.innerHTML = '<span class="spinner-inline"></span> Fitting...';
+  hideError();
+
+  // Collect emitter names
+  const n = parseInt($('emitterCount').value) || 2;
+  const emitterNames = [];
+  for (let i = 0; i < n; i++) {
+    const inp = $('emitterName_' + i);
+    emitterNames.push(inp ? inp.value : ('Emitter ' + (i + 1)));
+  }
+
+  try {
+    const resp = await apiPost('/api/fit', { emitter_names: emitterNames });
+    const data = await resp.json();
+    if (!resp.ok) {
+      showError(data.error || 'Fitting failed');
+      btn.innerHTML = origHtml;
+      btn.disabled = false;
+      return;
+    }
+    _lastFitData = data;
+    renderResults(data);
+    $('downloadBtn').disabled = false;
+  } catch (e) {
+    showError('Network error during fitting');
+  }
+  btn.innerHTML = origHtml;
+  btn.disabled = false;
+}
+
+function showError(msg) {
+  const el = $('errorAlert');
+  el.textContent = msg;
+  el.classList.add('show');
+}
+
+function hideError() {
+  $('errorAlert').classList.remove('show');
+}
+
+async function downloadResults() {
+  try {
+    const resp = await apiPost('/api/download_results');
+    if (!resp.ok) {
+      const data = await resp.json();
+      showError(data.error || 'Download failed');
+      return;
+    }
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'fit_results.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  } catch (e) {
+    showError('Network error during download');
+  }
+}
+
+/* ── Rendering (stubs — full implementation in Task 9) ─────────────────────── */
+function renderResults(data) {
+  $('preCalcMsg').style.display = 'none';
+  $('resultsArea').style.display = '';
+  console.log('Fit results:', data);
+}
+
+function onSettingChange() {
+  if (_lastFitData) renderResults(_lastFitData);
+}
+
+/* ── Init ──────────────────────────────────────────────────────────────────── */
+(async () => {
+  await initSession();
+  initPanelResize();
+  onEmitterCountChange();
+})();
+
+/* ── Cleanup on tab close ──────────────────────────────────────────────────── */
+window.addEventListener('beforeunload', () => {
+  if (sessionId) navigator.sendBeacon('/cleanup', new URLSearchParams({ session_id: sessionId }));
+});
+</script>
+</body>
+</html>
