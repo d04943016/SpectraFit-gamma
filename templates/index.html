@@ -965,7 +965,8 @@ async function runFit() {
     renderResults(data);
     $('downloadBtn').disabled = false;
   } catch (e) {
-    showError('Network error during fitting');
+    console.error('Fit error:', e);
+    showError('Error: ' + e.message);
   }
   btn.innerHTML = origHtml;
   btn.disabled = false;
@@ -1008,7 +1009,7 @@ let _traceControlsBuilt = false;
 
 function renderResults(data) {
   $('preCalcMsg').style.display = 'none';
-  $('resultsArea').style.display = '';
+  $('resultsArea').style.display = 'block';
 
   const cfg = getSettings();
 
