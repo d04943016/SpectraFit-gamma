@@ -372,10 +372,11 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
           <select id="detailSelect" class="form-input" style="width:auto;min-width:120px"
                   onchange="onSettingChange()"></select>
         </div>
-        <div id="detailChart"></div>
+        <div id="detailMainChart"></div>
+        <div id="detailResidualChart" style="margin-top:4px"></div>
         <div class="export-btns">
-          <button class="btn-sm" onclick="downloadChart('detailChart','png')">PNG</button>
-          <button class="btn-sm" onclick="downloadChart('detailChart','svg')">SVG</button>
+          <button class="btn-sm" onclick="downloadChart('detailMainChart','png')">PNG</button>
+          <button class="btn-sm" onclick="downloadChart('detailMainChart','svg')">SVG</button>
         </div>
       </div>
       <div class="mid-tab-content" id="tabResultsContent">
@@ -403,7 +404,7 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
                oninput="onSettingChange()">
         <div class="form-label" style="margin-top:4px">Marker Size</div>
         <input type="number" id="markerSize" class="form-input" min="2" max="24" step="1" value="8"
-               oninput="onSettingChange()">
+               oninput="onSettingChange()" onchange="onSettingChange()">
         <div class="form-label" style="margin-top:4px">Marker Every</div>
         <input type="number" id="markerEvery" class="form-input" min="1" max="200" step="1" value="20"
                oninput="onSettingChange()">
@@ -1151,30 +1152,27 @@ function renderDetailChart(data, selectedIndex, cfg) {
   const bgColor = dark ? '#1a1d27' : '#ffffff';
   const textColor = dark ? '#e4e6f0' : '#1a1d27';
   const gridColor = dark ? '#2e3250' : '#d0d3e8';
+  const fw = cfg.fontWeight;
 
   const experimental = result.reconstructed_spectrum.map((v, j) => v + result.residual[j]);
   const emitterColors = ['#4f8ef7','#f74f6a','#22c55e','#f59e0b','#a855f7','#ec4899'];
   const nShow = Math.max(2, Math.ceil(data.common_wavelength.length / cfg.markerEvery));
 
-  const traces = [];
+  // ── Main chart (Experimental + Emitters + Reconstructed) ──
+  const mainTraces = [];
 
-  // Experimental
-  traces.push({
-    x: data.common_wavelength,
-    y: experimental,
-    name: 'Experimental',
-    mode: 'lines+markers',
+  mainTraces.push({
+    x: data.common_wavelength, y: experimental,
+    name: 'Experimental', mode: 'lines+markers',
     line: { color: getDetailTraceColor(0) || textColor, width: cfg.lineWidth + 0.5, dash: getDetailTraceDash(0) || 'solid' },
     marker: { symbol: getDetailTraceSym(0), size: cfg.markerSize, maxdisplayed: nShow },
     visible: isDetailTraceVisible(0),
   });
 
-  // Each emitter decomposition
   data.emitter_names.forEach((name, i) => {
     const emitterSpectrum = data.cavity_modified_spectra[i].map(v => v * result.coefficients[i]);
-    traces.push({
-      x: data.common_wavelength,
-      y: emitterSpectrum,
+    mainTraces.push({
+      x: data.common_wavelength, y: emitterSpectrum,
       name: name + ` (\u03B3=${result.exciton_partition_ratios[i].toFixed(2)})`,
       mode: 'lines+markers',
       line: { color: getDetailTraceColor(i + 1) || emitterColors[i % emitterColors.length], width: cfg.lineWidth, dash: getDetailTraceDash(i + 1) || 'solid' },
@@ -1183,88 +1181,82 @@ function renderDetailChart(data, selectedIndex, cfg) {
     });
   });
 
-  // Reconstructed
   const reconTraceIndex = 1 + data.emitter_names.length;
-  traces.push({
-    x: data.common_wavelength,
-    y: result.reconstructed_spectrum,
-    name: 'Reconstructed',
-    mode: 'lines+markers',
+  mainTraces.push({
+    x: data.common_wavelength, y: result.reconstructed_spectrum,
+    name: 'Reconstructed', mode: 'lines+markers',
     line: { color: getDetailTraceColor(reconTraceIndex) || '#888888', width: cfg.lineWidth, dash: getDetailTraceDash(reconTraceIndex) || 'dash' },
     marker: { symbol: getDetailTraceSym(reconTraceIndex), size: cfg.markerSize * 0.8, maxdisplayed: nShow },
     visible: isDetailTraceVisible(reconTraceIndex),
   });
 
-  // Residual
-  const residualTraceIndex = reconTraceIndex + 1;
-  traces.push({
-    x: data.common_wavelength,
-    y: result.residual,
-    name: 'Residual',
-    mode: 'lines',
-    line: { color: getDetailTraceColor(residualTraceIndex) || '#ef4444', width: cfg.lineWidth * 0.7, dash: getDetailTraceDash(residualTraceIndex) || 'dot' },
-    visible: isDetailTraceVisible(residualTraceIndex),
-    yaxis: 'y2',
-  });
-
-  // Annotation — each gamma on its own line, 2 decimal places
+  // Annotation
   const gammaLines = data.emitter_names.map((name, i) =>
     `\u03B3<sub>${name}</sub> = ${result.exciton_partition_ratios[i].toFixed(2)}`
   );
   gammaLines.push(`R\u00B2 = ${result.r_squared.toFixed(4)}`);
 
   const [w, h] = getAspectDimensions(cfg.aspectRatio);
-  const fw = cfg.fontWeight;
+  const mainH = Math.round(h * 0.72);
+  const resH = Math.round(h * 0.28);
 
-  const layout = {
+  const mainLayout = {
     title: { text: result.label, font: { size: cfg.titleFont, color: textColor, weight: fw }, x: 0, xref: 'paper' },
     xaxis: {
       title: { text: 'Wavelength (nm)', font: { size: cfg.axisLabelFont, color: textColor, weight: fw } },
       tickfont: { size: cfg.tickFont, color: textColor, weight: fw },
-      gridcolor: gridColor,
-      linecolor: textColor,
-      linewidth: cfg.frameWidth,
-      mirror: true,
+      gridcolor: gridColor, linecolor: textColor, linewidth: cfg.frameWidth, mirror: true,
       range: [cfg.dtXMin, cfg.dtXMax],
     },
     yaxis: {
       title: { text: 'Intensity (a.u.)', font: { size: cfg.axisLabelFont, color: textColor, weight: fw } },
       tickfont: { size: cfg.tickFont, color: textColor, weight: fw },
-      gridcolor: gridColor,
-      linecolor: textColor,
-      linewidth: cfg.frameWidth,
+      gridcolor: gridColor, linecolor: textColor, linewidth: cfg.frameWidth,
       range: [cfg.dtYMin, cfg.dtYMax],
-      domain: [0.3, 1],
     },
-    yaxis2: {
-      title: { text: 'Residual', font: { size: cfg.axisLabelFont * 0.8, color: textColor, weight: fw } },
-      tickfont: { size: cfg.tickFont * 0.85, color: textColor, weight: fw },
-      gridcolor: gridColor,
-      linecolor: textColor,
-      linewidth: cfg.frameWidth,
-      domain: [0, 0.22],
-      zeroline: true,
-      zerolinecolor: gridColor,
-    },
-    legend: { font: { size: cfg.legendFont, color: textColor, weight: fw }, orientation: 'h', y: -0.18, x: 0.5, xanchor: 'center' },
+    legend: { font: { size: cfg.legendFont, color: textColor, weight: fw } },
     annotations: [{
       x: 0.02, y: 0.97, xref: 'paper', yref: 'paper',
-      text: gammaLines.join('<br>'),
-      showarrow: false,
+      text: gammaLines.join('<br>'), showarrow: false,
       font: { size: cfg.legendFont, color: textColor, weight: fw },
-      bgcolor: bgColor,
-      bordercolor: gridColor,
-      borderwidth: 1,
-      borderpad: 4,
-      align: 'left',
+      bgcolor: bgColor, bordercolor: gridColor, borderwidth: 1, borderpad: 4, align: 'left',
     }],
-    paper_bgcolor: bgColor,
-    plot_bgcolor: bgColor,
-    margin: { t: 40, r: 30, b: 80, l: 70 },
-    width: w, height: h,
+    paper_bgcolor: bgColor, plot_bgcolor: bgColor,
+    margin: { t: 40, r: 30, b: 50, l: 70 },
+    width: w, height: mainH,
   };
 
-  Plotly.react('detailChart', traces, layout, { responsive: true });
+  Plotly.react('detailMainChart', mainTraces, mainLayout, { responsive: true });
+
+  // ── Residual chart (separate) ──
+  const residualTraceIndex = reconTraceIndex + 1;
+  const residualTraces = [{
+    x: data.common_wavelength, y: result.residual,
+    name: 'Residual', mode: 'lines',
+    line: { color: getDetailTraceColor(residualTraceIndex) || '#ef4444', width: cfg.lineWidth * 0.7, dash: getDetailTraceDash(residualTraceIndex) || 'dot' },
+    visible: isDetailTraceVisible(residualTraceIndex),
+  }];
+
+  const residualLayout = {
+    xaxis: {
+      title: { text: 'Wavelength (nm)', font: { size: cfg.axisLabelFont * 0.85, color: textColor, weight: fw } },
+      tickfont: { size: cfg.tickFont * 0.85, color: textColor, weight: fw },
+      gridcolor: gridColor, linecolor: textColor, linewidth: cfg.frameWidth, mirror: true,
+      range: [cfg.dtXMin, cfg.dtXMax],
+    },
+    yaxis: {
+      title: { text: 'Residual', font: { size: cfg.axisLabelFont * 0.85, color: textColor, weight: fw } },
+      tickfont: { size: cfg.tickFont * 0.85, color: textColor, weight: fw },
+      gridcolor: gridColor, linecolor: textColor, linewidth: cfg.frameWidth,
+      zeroline: true, zerolinecolor: gridColor,
+    },
+    showlegend: false,
+    paper_bgcolor: bgColor, plot_bgcolor: bgColor,
+    margin: { t: 10, r: 30, b: 40, l: 70 },
+    width: w, height: resH,
+  };
+
+  Plotly.react('detailResidualChart', residualTraces, residualLayout, { responsive: true });
 }
 
 function populateDetailSelector(data) {
