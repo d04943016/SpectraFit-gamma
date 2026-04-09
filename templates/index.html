@@ -169,6 +169,16 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
 /* ── Section gap ───────────────────────────────────────────────────────────── */
 .sec-gap{height:.8rem}
 
+/* ── Mid-panel tabs ───────────────────────────────────────────────────────── */
+.mid-tabs { display:flex; gap:0; border-bottom:2px solid var(--border); margin-bottom:.6rem; }
+.mid-tab { background:none; border:none; color:var(--text-muted); padding:7px 16px;
+  font-size:.88rem; border-bottom:2px solid transparent; margin-bottom:-2px; cursor:pointer;
+  transition:color .15s; }
+.mid-tab:hover { color:var(--text-main); }
+.mid-tab.active { color:var(--accent); border-bottom-color:var(--accent); font-weight:600; }
+.mid-tab-content { display:none; }
+.mid-tab-content.active { display:block; }
+
 /* ── Scrollbar styling ─────────────────────────────────────────────────────── */
 ::-webkit-scrollbar{width:6px}
 ::-webkit-scrollbar-track{background:transparent}
@@ -270,14 +280,6 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
                  onchange="onEmitterCountChange()">
           <button class="spin-btn" onclick="changeEmitterCount(1)">+</button>
         </div>
-        <div class="badge-row">
-          <span class="tip-badge info-tip"
-                onmouseenter="showTooltip(event,'Each emitter needs a cavity-modified emission spectrum computed for this device structure.')"
-                onmouseleave="hideTooltip()">
-            <span class="tip-icon">i</span> info
-          </span>
-        </div>
-        <div class="sec-gap"></div>
         <div id="emitterBlocks"></div>
       </div>
 
@@ -293,17 +295,9 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
         </button>
         <input type="file" id="elFileInput" multiple accept=".txt,.csv,.xlsx" style="display:none"
                onchange="uploadElSpectra()">
-        <div class="badge-row" style="margin-top:5px">
-          <span class="tip-badge info-tip"
-                onmouseenter="showTooltip(event,'Experimental white OLED electroluminescence spectra at different bias voltages.')"
-                onmouseleave="hideTooltip()">
-            <span class="tip-icon">i</span> info
-          </span>
-          <span class="tip-badge warn-tip" id="elWarnTip">
-            <span class="tip-icon">!</span> <span id="elWarnText">error</span>
-          </span>
-        </div>
-        <div class="sec-gap"></div>
+        <span class="tip-badge warn-tip" id="elWarnTip" style="margin-top:5px">
+          <span class="tip-icon">!</span> <span id="elWarnText">error</span>
+        </span>
         <div id="elFileList"></div>
       </div>
 
@@ -312,13 +306,12 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
         <span class="arrow">&#9660;</span>
         <span class="acc-title">Analysis</span>
       </div>
-      <div class="acc-body" id="accBodyAnalysis">
-        <button class="btn btn-outline btn-block" onclick="loadExample()" style="margin-bottom:6px"
+      <div class="acc-body" id="accBodyAnalysis" style="display:flex;flex-direction:column;gap:6px">
+        <button class="btn btn-outline btn-block" onclick="loadExample()"
                 onmouseenter="showTooltip(event,'Load example data: 2 emitters (blue TADF + orange-red phosphor) and 5 EL spectra at different biases')" onmouseleave="hideTooltip()">
           Load Example <span class="tip" style="pointer-events:none">i</span>
         </button>
-        <button class="btn btn-primary btn-block" id="fitBtn" onclick="runFit()" disabled
-                style="margin-bottom:6px">
+        <button class="btn btn-primary btn-block" id="fitBtn" onclick="runFit()" disabled>
           Fit
         </button>
         <button class="btn btn-outline btn-block" id="downloadBtn" onclick="downloadResults()" disabled>
@@ -343,15 +336,23 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
     </div>
     <div id="resultsArea">
       <div class="summary-bar" id="summaryBar"></div>
-      <div id="overviewChart"></div>
-      <div class="export-btns">
-        <button class="btn-sm" onclick="downloadChart('overviewChart','png')">PNG</button>
-        <button class="btn-sm" onclick="downloadChart('overviewChart','svg')">SVG</button>
+      <!-- Tab bar -->
+      <div class="mid-tabs" id="midTabs">
+        <button class="mid-tab active" onclick="switchMidTab('tabOverviewContent', this)">Overview</button>
+        <button class="mid-tab" onclick="switchMidTab('tabDetailContent', this)">Detail</button>
+        <button class="mid-tab" onclick="switchMidTab('tabResultsContent', this)">Results</button>
       </div>
-      <div class="sec-gap"></div>
-      <div id="detailSection">
+      <!-- Tab contents -->
+      <div class="mid-tab-content active" id="tabOverviewContent">
+        <div id="overviewChart"></div>
+        <div class="export-btns">
+          <button class="btn-sm" onclick="downloadChart('overviewChart','png')">PNG</button>
+          <button class="btn-sm" onclick="downloadChart('overviewChart','svg')">SVG</button>
+        </div>
+      </div>
+      <div class="mid-tab-content" id="tabDetailContent">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
-          <span class="form-label" style="margin:0">Detail view:</span>
+          <span class="form-label" style="margin:0">Bias:</span>
           <select id="detailSelect" class="form-input" style="width:auto;min-width:120px"
                   onchange="onSettingChange()"></select>
         </div>
@@ -361,8 +362,9 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
           <button class="btn-sm" onclick="downloadChart('detailChart','svg')">SVG</button>
         </div>
       </div>
-      <div class="sec-gap"></div>
-      <div id="resultsTableWrap"></div>
+      <div class="mid-tab-content" id="tabResultsContent">
+        <div id="resultsTableWrap"></div>
+      </div>
     </div>
   </div>
 
@@ -726,9 +728,8 @@ function onEmitterCountChange() {
     const warnId = 'cavityWarn_' + i;
     html += `
       <div class="emitter-block" id="emitterBlock_${i}">
-        <div class="emitter-idx">Emitter ${i + 1}</div>
         <input type="text" class="form-input emitter-name-input" id="emitterName_${i}"
-               value="${escHtml(name)}" placeholder="Emitter name"
+               value="${escHtml(name)}" placeholder="Emitter ${i + 1}"
                onchange="updateEmitterName(${i})">
         <div id="${displayId}" style="display:none">
           <div class="cavity-filename">
@@ -742,16 +743,9 @@ function onEmitterCountChange() {
         </button>
         <input type="file" id="${fileId}" accept=".txt,.csv,.xlsx" style="display:none"
                onchange="uploadCavityModifiedSpectrum(${i})">
-        <div class="badge-row">
-          <span class="tip-badge info-tip"
-                onmouseenter="showTooltip(event,'The emission spectrum of this emitter calculated in the device structure, considering microcavity effects.')"
-                onmouseleave="hideTooltip()">
-            <span class="tip-icon">i</span> info
-          </span>
-          <span class="tip-badge warn-tip" id="${warnId}">
-            <span class="tip-icon">!</span> <span id="${warnId}Text">error</span>
-          </span>
-        </div>
+        <span class="tip-badge warn-tip" id="${warnId}">
+          <span class="tip-icon">!</span> <span id="${warnId}Text">error</span>
+        </span>
       </div>`;
   }
   container.innerHTML = html;
@@ -1038,7 +1032,14 @@ function renderResults(data) {
 }
 
 function onSettingChange() {
-  if (_lastFitData) renderResults(_lastFitData);
+  if (!_lastFitData) return;
+  const cfg = getSettings();
+  const activeTab = document.querySelector('.mid-tab-content.active');
+  if (activeTab?.id === 'tabOverviewContent') renderOverviewChart(_lastFitData, cfg);
+  else if (activeTab?.id === 'tabDetailContent') {
+    const idx = parseInt($('detailSelect').value) || 0;
+    renderDetailChart(_lastFitData, idx, cfg);
+  }
 }
 
 function getSettings() {
@@ -1323,10 +1324,32 @@ function toggleTableWrap(titleEl) {
 
 function getAspectDimensions(ratio) {
   const container = $('mid_panel');
-  const w = container?.clientWidth - 32 || 600;
+  const w = (container?.clientWidth || 600) - 32;
   const ratios = { '4:3': 3/4, '3:2': 2/3, '16:9': 9/16, '1:1': 1 };
   const r = ratios[ratio] || 3/4;
-  return [w, Math.round(w * r)];
+  // Use the smaller of: aspect-ratio-based height, or available viewport height
+  const maxH = (container?.clientHeight || 500) - 140; // subtract tabs + summary + padding
+  const aspectH = Math.round(w * r);
+  return [w, Math.min(aspectH, maxH)];
+}
+
+/* ── Mid-panel tab switching ── */
+function switchMidTab(tabId, btn) {
+  document.querySelectorAll('.mid-tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.mid-tab').forEach(t => t.classList.remove('active'));
+  $(tabId).classList.add('active');
+  btn.classList.add('active');
+  // Trigger resize for Plotly charts to render correctly when tab becomes visible
+  setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+  // Re-render the chart in the newly visible tab
+  if (_lastFitData) {
+    const cfg = getSettings();
+    if (tabId === 'tabOverviewContent') renderOverviewChart(_lastFitData, cfg);
+    if (tabId === 'tabDetailContent') {
+      const idx = parseInt($('detailSelect').value) || 0;
+      renderDetailChart(_lastFitData, idx, cfg);
+    }
+  }
 }
 
 /* ── Trace style helpers ── */
