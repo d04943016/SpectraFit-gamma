@@ -78,17 +78,10 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
 .form-input:focus{border-color:var(--accent)}
 .form-input::placeholder{color:var(--text-muted)}
 
-/* segmented stepper */
+/* emitter count row */
 .stepper-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .stepper-label{font-size:.82rem;color:var(--text-label);font-weight:500}
-.seg-stepper{display:flex;align-items:center;border:1px solid var(--border);border-radius:4px;overflow:hidden}
-.seg-stepper .seg-btn{width:20px;height:18px;display:flex;align-items:center;justify-content:center;
-  background:var(--bg-input);border:none;color:var(--text-muted);font-size:.65rem;cursor:pointer;
-  transition:background .12s,color .12s;padding:0;line-height:1}
-.seg-stepper .seg-btn:hover{background:var(--bg-hover);color:var(--accent)}
-.seg-stepper .seg-val{width:20px;height:18px;display:flex;align-items:center;justify-content:center;
-  font-size:.72rem;font-weight:600;color:var(--text-main);background:var(--bg-page);
-  border-left:1px solid var(--border);border-right:1px solid var(--border)}
+.stepper-row .form-input-sm{width:48px;padding:3px 6px;font-size:.82rem;text-align:center}
 
 /* ── Buttons ───────────────────────────────────────────────────────────────── */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;
@@ -281,12 +274,8 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
       <div class="acc-body" id="accBodyEmitter">
         <div class="stepper-row">
           <span class="stepper-label">Emitters</span>
-          <div class="seg-stepper">
-            <button class="seg-btn" onclick="changeEmitterCount(-1)">&#8722;</button>
-            <span class="seg-val" id="emitterCountDisplay">2</span>
-            <button class="seg-btn" onclick="changeEmitterCount(1)">+</button>
-          </div>
-          <input type="hidden" id="emitterCount" value="2">
+          <input type="number" id="emitterCount" class="form-input form-input-sm"
+                 value="2" min="2" max="6" onchange="onEmitterCountChange()">
         </div>
         <div id="emitterBlocks"></div>
       </div>
@@ -713,15 +702,6 @@ function hideAbout() { $('aboutModal').classList.remove('show'); }
 $('aboutModal').addEventListener('click', e => { if (e.target === $('aboutModal')) hideAbout(); });
 
 /* ── Emitter Setup ─────────────────────────────────────────────────────────── */
-function changeEmitterCount(delta) {
-  const inp = $('emitterCount');
-  let v = parseInt(inp.value) + delta;
-  v = Math.max(2, Math.min(6, v));
-  inp.value = v;
-  $('emitterCountDisplay').textContent = v;
-  onEmitterCountChange();
-}
-
 function onEmitterCountChange() {
   const n = parseInt($('emitterCount').value) || 2;
   const container = $('emitterBlocks');
@@ -907,7 +887,6 @@ async function loadExample() {
 
     // Update emitter count
     $('emitterCount').value = data.emitter_count;
-    $('emitterCountDisplay').textContent = data.emitter_count;
     onEmitterCountChange();
 
     // Set emitter names and show filenames
