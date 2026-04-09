@@ -153,7 +153,7 @@ def normalize_spectrum_area(wavelength, intensity):
     Returns:
         Normalized intensity array.
     """
-    area = np.trapz(intensity, wavelength)
+    area = np.trapezoid(intensity, wavelength)
     if area <= 0:
         raise ValueError("Spectrum area is zero or negative; cannot normalize.")
     return intensity / area
