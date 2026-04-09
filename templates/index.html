@@ -35,15 +35,25 @@ body.light {
 body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
 
 /* ── Header ────────────────────────────────────────────────────────────────── */
-.header{display:flex;align-items:center;height:54px;padding:0 1rem;
-        background:var(--bg-card);border-bottom:1px solid var(--border);gap:.6rem;flex-shrink:0}
-.header-title{font-size:1.05rem;font-weight:700;white-space:nowrap}
-.header-subtitle{font-size:.78rem;color:var(--text-muted);white-space:nowrap;margin-left:.3rem}
-.header-spacer{flex:1}
-.hdr-btn{background:none;border:1px solid var(--border);color:var(--text-main);
-         padding:4px 10px;border-radius:6px;font-size:.82rem;transition:background .15s,border-color .15s}
-.hdr-btn:hover{background:var(--bg-hover);border-color:var(--accent)}
-.hdr-btn.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.app-header{display:flex;align-items:center;height:54px;padding:0 .6rem;
+        background:var(--bg-card);border-bottom:1px solid var(--border);flex-shrink:0}
+.app-header .hdr-left{display:flex;align-items:center;gap:.5rem}
+.app-header .hdr-left h1{font-size:1.05rem;font-weight:700;margin:0;line-height:1.2;color:var(--text-main)}
+.app-header .hdr-left .author{font-size:.78rem;color:var(--text-muted);margin:0}
+.hdr-right{margin-left:auto;display:flex;align-items:center;gap:.4rem}
+.sidebar-tog{background:transparent;border:1px solid transparent;color:var(--text-muted);
+  border-radius:6px;padding:.25rem .35rem;cursor:pointer;display:flex;align-items:center;
+  justify-content:center;transition:background .15s,border-color .15s,color .15s;flex-shrink:0}
+.sidebar-tog:hover{background:var(--bg-input);border-color:var(--border);color:var(--accent)}
+.sidebar-tog.active{background:var(--bg-input);border-color:var(--accent);color:var(--accent)}
+.pnl-icon{width:18px;height:14px;border:1.5px solid currentColor;border-radius:2px;
+  display:inline-flex;flex-shrink:0;overflow:hidden;vertical-align:middle}
+.pnl-icon .pnl-bar{width:6px;height:100%;background:currentColor;opacity:.55;flex-shrink:0}
+.pnl-icon .pnl-space{flex:1}
+.hdr-btn{background:var(--bg-input);border:1px solid var(--border);color:var(--text-muted);
+         border-radius:20px;padding:.28rem .8rem;font-size:.82rem;cursor:pointer;
+         transition:all .15s;white-space:nowrap}
+.hdr-btn:hover,.hdr-btn.active{border-color:var(--accent);color:var(--accent)}
 
 /* ── Three-Column Layout ──────────────────────────────────────────────────── */
 .layout{display:flex;height:calc(100vh - 54px);overflow:hidden}
@@ -249,14 +259,23 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
 <body class="dark">
 
 <!-- ── Header ──────────────────────────────────────────────────────────────── -->
-<div class="header">
-  <span class="header-title">White OLED EL Spectrum Fitter</span>
-  <span class="header-subtitle">Wei-Kai Lee &mdash; CCWu Lab, NTU</span>
-  <div class="header-spacer"></div>
-  <button class="hdr-btn" onclick="showAbout()" title="About">About</button>
-  <button class="hdr-btn" id="themeBtn" onclick="toggleTheme()" title="Toggle theme">&#9790;</button>
-  <button class="hdr-btn active" id="leftToggle" onclick="toggleLeft()" title="Toggle left panel">&#9776; Left</button>
-  <button class="hdr-btn active" id="rightToggle" onclick="toggleRight()" title="Toggle right panel">Right &#9776;</button>
+<div class="app-header">
+  <div class="hdr-left">
+    <button class="sidebar-tog" id="leftToggle" onclick="toggleLeft()" title="Toggle left panel">
+      <span class="pnl-icon"><span class="pnl-bar"></span><span class="pnl-space"></span></span>
+    </button>
+    <div>
+      <h1>White OLED EL Spectrum Fitter</h1>
+      <p class="author">Wei-Kai Lee &mdash; CCWu Lab, NTU</p>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <button class="hdr-btn" onclick="showAbout()">About</button>
+    <button class="hdr-btn" id="themeBtn" onclick="toggleTheme()">&#9790; Dark</button>
+    <button class="sidebar-tog" id="rightToggle" onclick="toggleRight()" title="Toggle right panel">
+      <span class="pnl-icon"><span class="pnl-space"></span><span class="pnl-bar"></span></span>
+    </button>
+  </div>
 </div>
 
 <!-- ── Layout ──────────────────────────────────────────────────────────────── -->
@@ -571,7 +590,7 @@ function apiFormPost(url, fd) {
 /* ── Theme ─────────────────────────────────────────────────────────────────── */
 function applyTheme(theme) {
   document.body.className = theme;
-  $('themeBtn').innerHTML = theme === 'dark' ? '&#9790;' : '&#9788;';
+  $('themeBtn').innerHTML = theme === 'dark' ? '&#9790; Dark' : '&#9788; Light';
   localStorage.setItem('woled_theme', theme);
 }
 
@@ -592,14 +611,14 @@ let leftOpen = true, rightOpen = true;
 function toggleLeft() {
   leftOpen = !leftOpen;
   $('left_panel').classList.toggle('collapsed', !leftOpen);
-  $('leftToggle').classList.toggle('active', leftOpen);
+  $('leftToggle').classList.toggle('active', !leftOpen);
   smoothResize(250);
 }
 
 function toggleRight() {
   rightOpen = !rightOpen;
   $('right_panel').classList.toggle('collapsed', !rightOpen);
-  $('rightToggle').classList.toggle('active', rightOpen);
+  $('rightToggle').classList.toggle('active', !rightOpen);
   smoothResize(250);
 }
 
@@ -632,8 +651,8 @@ function setupHandle(handle, panel, side) {
         if (side === 'left' && leftOpen) toggleLeft();
         if (side === 'right' && rightOpen) toggleRight();
       } else {
-        if (side === 'left' && !leftOpen) { leftOpen = true; panel.classList.remove('collapsed'); $('leftToggle').classList.add('active'); }
-        if (side === 'right' && !rightOpen) { rightOpen = true; panel.classList.remove('collapsed'); $('rightToggle').classList.add('active'); }
+        if (side === 'left' && !leftOpen) { leftOpen = true; panel.classList.remove('collapsed'); $('leftToggle').classList.remove('active'); }
+        if (side === 'right' && !rightOpen) { rightOpen = true; panel.classList.remove('collapsed'); $('rightToggle').classList.remove('active'); }
       }
       window.dispatchEvent(new Event('resize'));
     };
