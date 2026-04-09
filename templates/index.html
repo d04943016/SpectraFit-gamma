@@ -78,15 +78,17 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
 .form-input:focus{border-color:var(--accent)}
 .form-input::placeholder{color:var(--text-muted)}
 
-/* spinner */
-.spinner-wrap{display:flex;align-items:center;gap:6px}
-.spinner-wrap .form-input{width:52px;text-align:center;-moz-appearance:textfield}
-.spinner-wrap .form-input::-webkit-inner-spin-button,
-.spinner-wrap .form-input::-webkit-outer-spin-button{-webkit-appearance:none}
-.spin-btn{width:26px;height:26px;display:flex;align-items:center;justify-content:center;
-          background:var(--bg-input);border:1px solid var(--border);border-radius:5px;
-          color:var(--text-main);font-size:1rem;transition:background .12s}
-.spin-btn:hover{background:var(--bg-hover);border-color:var(--accent)}
+/* segmented stepper */
+.stepper-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.stepper-label{font-size:.82rem;color:var(--text-label);font-weight:500}
+.seg-stepper{display:flex;align-items:center;border:1px solid var(--border);border-radius:5px;overflow:hidden}
+.seg-stepper .seg-btn{width:28px;height:24px;display:flex;align-items:center;justify-content:center;
+  background:var(--bg-input);border:none;color:var(--text-muted);font-size:.85rem;cursor:pointer;
+  transition:background .12s,color .12s}
+.seg-stepper .seg-btn:hover{background:var(--bg-hover);color:var(--accent)}
+.seg-stepper .seg-val{width:28px;height:24px;display:flex;align-items:center;justify-content:center;
+  font-size:.84rem;font-weight:600;color:var(--text-main);background:var(--bg-page);
+  border-left:1px solid var(--border);border-right:1px solid var(--border)}
 
 /* ── Buttons ───────────────────────────────────────────────────────────────── */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;
@@ -130,15 +132,19 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
             border-radius:3px;transition:color .12s,background .12s}
 .remove-btn:hover{color:var(--danger);background:var(--danger-bg)}
 
-/* ── Emitter Block ─────────────────────────────────────────────────────────── */
-.emitter-block{margin-bottom:.8rem;padding:.55rem .6rem;background:var(--bg-input);
-               border-radius:6px;border:1px solid var(--border)}
-.emitter-block .emitter-idx{font-size:.72rem;color:var(--text-muted);font-weight:600;
-                            text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
-.emitter-block .form-input{margin-bottom:5px}
-.cavity-filename{display:flex;align-items:center;gap:5px;font-size:.8rem;color:var(--success);
-                 padding:3px 0}
-.cavity-filename .fname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* ── Emitter Row (compact inline) ─────────────────────────────────────────── */
+.emitter-row{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+.emitter-row .emitter-num{font-size:.7rem;color:var(--text-muted);width:14px;text-align:center;flex-shrink:0}
+.emitter-row .form-input{flex:1;min-width:0;padding:3px 7px;font-size:.8rem}
+.emitter-row .btn-upload-sm{padding:3px 8px;background:var(--bg-input);border:1px dashed var(--border);
+  border-radius:4px;font-size:.72rem;color:var(--accent);white-space:nowrap;cursor:pointer;
+  transition:background .12s,border-color .12s}
+.emitter-row .btn-upload-sm:hover{background:var(--accent-soft);border-color:var(--accent)}
+.emitter-row .btn-loaded{padding:3px 8px;background:rgba(34,197,94,0.08);
+  border:1px solid rgba(34,197,94,0.25);border-radius:4px;font-size:.72rem;color:var(--success);
+  white-space:nowrap;display:flex;align-items:center;gap:3px}
+.emitter-row .btn-loaded .remove-btn{font-size:.75rem;padding:0 2px;color:var(--success)}
+.emitter-row .btn-loaded .remove-btn:hover{color:var(--danger)}
 
 /* ── Error Alert ───────────────────────────────────────────────────────────── */
 .error-alert{background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger);
@@ -273,12 +279,14 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
         <span class="acc-title">Emitter Setup</span>
       </div>
       <div class="acc-body" id="accBodyEmitter">
-        <div class="form-label">Number of emitters <span class="tip" onmouseenter="showTooltip(event,'Number of emitters in the white OLED emitting layer (2–6)')" onmouseleave="hideTooltip()">i</span></div>
-        <div class="spinner-wrap" style="margin-bottom:8px">
-          <button class="spin-btn" onclick="changeEmitterCount(-1)">&#8722;</button>
-          <input type="number" id="emitterCount" class="form-input" value="2" min="2" max="6"
-                 onchange="onEmitterCountChange()">
-          <button class="spin-btn" onclick="changeEmitterCount(1)">+</button>
+        <div class="stepper-row">
+          <span class="stepper-label">Emitters</span>
+          <div class="seg-stepper">
+            <button class="seg-btn" onclick="changeEmitterCount(-1)">&#8722;</button>
+            <span class="seg-val" id="emitterCountDisplay">2</span>
+            <button class="seg-btn" onclick="changeEmitterCount(1)">+</button>
+          </div>
+          <input type="hidden" id="emitterCount" value="2">
         </div>
         <div id="emitterBlocks"></div>
       </div>
@@ -710,6 +718,7 @@ function changeEmitterCount(delta) {
   let v = parseInt(inp.value) + delta;
   v = Math.max(2, Math.min(6, v));
   inp.value = v;
+  $('emitterCountDisplay').textContent = v;
   onEmitterCountChange();
 }
 
@@ -727,23 +736,19 @@ function onEmitterCountChange() {
     const displayId = 'cavityDisplay_' + i;
     const warnId = 'cavityWarn_' + i;
     html += `
-      <div class="emitter-block" id="emitterBlock_${i}">
+      <div class="emitter-row" id="emitterBlock_${i}">
+        <span class="emitter-num">${i + 1}</span>
         <input type="text" class="form-input emitter-name-input" id="emitterName_${i}"
-               value="${escHtml(name)}" placeholder="Emitter ${i + 1}"
-               onchange="updateEmitterName(${i})">
-        <div id="${displayId}" style="display:none">
-          <div class="cavity-filename">
-            <span class="fname" id="cavityFname_${i}"></span>
-            <button class="remove-btn" onclick="removeCavityModifiedSpectrum(${i})" title="Remove">&times;</button>
-          </div>
-        </div>
-        <button class="btn-upload" id="cavityUploadBtn_${i}"
-                onclick="$('${fileId}').click()">
-          &#128196; Upload Cavity-Modified Spectrum
-        </button>
+               value="${escHtml(name)}" placeholder="Emitter ${i + 1}">
+        <button class="btn-upload-sm" id="cavityUploadBtn_${i}"
+                onclick="$('${fileId}').click()">Upload</button>
+        <span class="btn-loaded" id="${displayId}" style="display:none">
+          &#10003; <span class="fname" id="cavityFname_${i}" style="max-width:60px;overflow:hidden;text-overflow:ellipsis"></span>
+          <button class="remove-btn" onclick="removeCavityModifiedSpectrum(${i})" title="Remove">&times;</button>
+        </span>
         <input type="file" id="${fileId}" accept=".txt,.csv,.xlsx" style="display:none"
                onchange="uploadCavityModifiedSpectrum(${i})">
-        <span class="tip-badge warn-tip" id="${warnId}">
+        <span class="tip-badge warn-tip" id="${warnId}" style="position:absolute">
           <span class="tip-icon">!</span> <span id="${warnId}Text">error</span>
         </span>
       </div>`;
@@ -781,7 +786,7 @@ async function uploadCavityModifiedSpectrum(emitterIndex) {
       return;
     }
     $('cavityFname_' + emitterIndex).textContent = data.filename;
-    $('cavityDisplay_' + emitterIndex).style.display = '';
+    $('cavityDisplay_' + emitterIndex).style.display = 'inline-flex';
     $('cavityUploadBtn_' + emitterIndex).style.display = 'none';
     checkFitReady();
   } catch (e) {
@@ -902,6 +907,7 @@ async function loadExample() {
 
     // Update emitter count
     $('emitterCount').value = data.emitter_count;
+    $('emitterCountDisplay').textContent = data.emitter_count;
     onEmitterCountChange();
 
     // Set emitter names and show filenames
@@ -911,7 +917,7 @@ async function loadExample() {
     }
     for (const cs of data.cavity_modified_spectra) {
       $('cavityFname_' + cs.emitter_index).textContent = cs.filename;
-      $('cavityDisplay_' + cs.emitter_index).style.display = '';
+      $('cavityDisplay_' + cs.emitter_index).style.display = 'inline-flex';
       $('cavityUploadBtn_' + cs.emitter_index).style.display = 'none';
     }
 
