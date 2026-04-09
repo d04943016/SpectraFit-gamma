@@ -189,8 +189,34 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
 .modal-close:hover{color:var(--text-main)}
 
 /* ── Right panel stub ──────────────────────────────────────────────────────── */
-.right-panel-header{font-size:.92rem;font-weight:600;color:var(--text-label);padding-bottom:.5rem;
-                    border-bottom:1px solid var(--border);margin-bottom:.5rem}
+.right-panel-header{font-size:.95rem;font-weight:700;margin-bottom:.8rem}
+
+/* ── Results table ── */
+.result-table{width:100%;border-collapse:collapse;font-size:.82rem}
+.result-table th,.result-table td{padding:5px 8px;border:1px solid var(--border);
+  text-align:right;white-space:nowrap}
+.result-table th{background:var(--bg-input);color:var(--text-label);font-weight:600}
+.result-table td:first-child,.result-table th:first-child{text-align:left}
+.result-table .summary-row{background:var(--accent-soft);font-weight:600}
+.result-title{display:flex;align-items:center;justify-content:space-between;
+  padding:.5rem .8rem;background:var(--bg-input);border-radius:6px;cursor:pointer;
+  font-size:.9rem;font-weight:600;margin-bottom:.4rem}
+.result-title .arr{transition:transform .2s}
+.result-title.closed .arr{transform:rotate(-90deg)}
+.result-table-wrap{margin-bottom:.8rem}
+
+/* ── Trace style rows ── */
+.trace-row{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.trace-row input[type="checkbox"]{width:15px;height:15px}
+.trace-row input[type="color"]{width:28px;height:22px;border:1px solid var(--border);
+  border-radius:4px;padding:0;cursor:pointer;background:none}
+.trace-name{font-size:.8rem;color:var(--text-label)}
+
+/* ── Export buttons ── */
+.export-btns{display:flex;gap:6px;margin-top:4px;margin-bottom:.4rem}
+.btn-sm{background:var(--bg-input);border:1px solid var(--border);color:var(--text-muted);
+  padding:2px 10px;border-radius:4px;font-size:.75rem}
+.btn-sm:hover{border-color:var(--accent);color:var(--accent)}
 </style>
 </head>
 <body class="dark">
@@ -298,6 +324,10 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
     <div id="resultsArea">
       <div class="summary-bar" id="summaryBar"></div>
       <div id="overviewChart"></div>
+      <div class="export-btns">
+        <button class="btn-sm" onclick="downloadChart('overviewChart','png')">PNG</button>
+        <button class="btn-sm" onclick="downloadChart('overviewChart','svg')">SVG</button>
+      </div>
       <div class="sec-gap"></div>
       <div id="detailSection">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
@@ -306,6 +336,10 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
                   onchange="onSettingChange()"></select>
         </div>
         <div id="detailChart"></div>
+        <div class="export-btns">
+          <button class="btn-sm" onclick="downloadChart('detailChart','png')">PNG</button>
+          <button class="btn-sm" onclick="downloadChart('detailChart','svg')">SVG</button>
+        </div>
       </div>
       <div class="sec-gap"></div>
       <div id="resultsTableWrap"></div>
@@ -319,7 +353,113 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
   <div class="col-panel right" id="right_panel">
     <div class="panel-content">
       <div class="right-panel-header">Figure Controls</div>
-      <p style="font-size:.82rem;color:var(--text-muted)">Controls will appear after fitting.</p>
+
+      <!-- 1. Lines & Markers -->
+      <div class="acc-header" id="accHdrLines" onclick="toggleAcc('accBodyLines','accHdrLines')">
+        <span class="arrow">&#9660;</span>
+        <span class="acc-title">Lines &amp; Markers</span>
+      </div>
+      <div class="acc-body" id="accBodyLines">
+        <div class="form-label">Line Width</div>
+        <input type="range" id="lineWidth" class="form-input" min="0.5" max="8" step="0.5" value="2.5"
+               oninput="onSettingChange()" style="padding:0">
+        <div class="form-label" style="margin-top:6px">Frame Width</div>
+        <input type="range" id="frameWidth" class="form-input" min="0.5" max="4" step="0.5" value="1.5"
+               oninput="onSettingChange()" style="padding:0">
+        <div class="form-label" style="margin-top:6px">Aspect Ratio</div>
+        <select id="aspectRatio" class="form-input" onchange="onSettingChange()">
+          <option value="4:3" selected>4:3</option>
+          <option value="3:2">3:2</option>
+          <option value="16:9">16:9</option>
+          <option value="1:1">1:1</option>
+        </select>
+        <div class="sec-gap"></div>
+      </div>
+
+      <!-- 2. Font Sizes -->
+      <div class="acc-header" id="accHdrFonts" onclick="toggleAcc('accBodyFonts','accHdrFonts')">
+        <span class="arrow">&#9660;</span>
+        <span class="acc-title">Font Sizes</span>
+      </div>
+      <div class="acc-body" id="accBodyFonts">
+        <div class="form-label">Title</div>
+        <input type="number" id="titleFont" class="form-input" min="6" max="32" value="16" onchange="onSettingChange()">
+        <div class="form-label" style="margin-top:4px">Axis Label</div>
+        <input type="number" id="axisLabelFont" class="form-input" min="6" max="32" value="14" onchange="onSettingChange()">
+        <div class="form-label" style="margin-top:4px">Tick</div>
+        <input type="number" id="tickFont" class="form-input" min="6" max="32" value="12" onchange="onSettingChange()">
+        <div class="form-label" style="margin-top:4px">Legend</div>
+        <input type="number" id="legendFont" class="form-input" min="6" max="32" value="11" onchange="onSettingChange()">
+        <div class="form-label" style="margin-top:4px">Font Weight</div>
+        <select id="fontWeight" class="form-input" onchange="onSettingChange()">
+          <option value="normal" selected>Normal</option>
+          <option value="bold">Bold</option>
+        </select>
+        <div class="sec-gap"></div>
+      </div>
+
+      <!-- 3. Axis Ranges -->
+      <div class="acc-header" id="accHdrAxes" onclick="toggleAcc('accBodyAxes','accHdrAxes')">
+        <span class="arrow">&#9660;</span>
+        <span class="acc-title">Axis Ranges</span>
+      </div>
+      <div class="acc-body" id="accBodyAxes">
+        <div class="form-label" style="font-weight:600">Overview</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:6px">
+          <input type="number" id="ovXMin" class="form-input" placeholder="X min" onchange="onSettingChange()">
+          <input type="number" id="ovXMax" class="form-input" placeholder="X max" onchange="onSettingChange()">
+          <input type="number" id="ovYMin" class="form-input" placeholder="Y min" onchange="onSettingChange()">
+          <input type="number" id="ovYMax" class="form-input" placeholder="Y max" onchange="onSettingChange()">
+        </div>
+        <div class="form-label" style="font-weight:600">Detail</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
+          <input type="number" id="dtXMin" class="form-input" placeholder="X min" onchange="onSettingChange()">
+          <input type="number" id="dtXMax" class="form-input" placeholder="X max" onchange="onSettingChange()">
+          <input type="number" id="dtYMin" class="form-input" placeholder="Y min" onchange="onSettingChange()">
+          <input type="number" id="dtYMax" class="form-input" placeholder="Y max" onchange="onSettingChange()">
+        </div>
+        <div class="sec-gap"></div>
+      </div>
+
+      <!-- 4. Export -->
+      <div class="acc-header" id="accHdrExport" onclick="toggleAcc('accBodyExport','accHdrExport')">
+        <span class="arrow">&#9660;</span>
+        <span class="acc-title">Export</span>
+      </div>
+      <div class="acc-body" id="accBodyExport">
+        <div class="form-label">Export Width (px)</div>
+        <input type="number" id="exportWidth" class="form-input" min="400" max="6000" value="1600" onchange="onSettingChange()">
+        <div style="margin-top:6px;display:flex;align-items:center;gap:6px">
+          <input type="checkbox" id="pubMode" class="cb" onchange="onSettingChange()">
+          <label for="pubMode" class="form-label" style="margin:0;cursor:pointer">Publication Mode</label>
+        </div>
+        <div class="sec-gap"></div>
+      </div>
+
+      <!-- 5. Trace Styles — Overview -->
+      <div class="acc-header" id="accHdrOvTrace" onclick="toggleAcc('accBodyOvTrace','accHdrOvTrace')">
+        <span class="arrow">&#9660;</span>
+        <span class="acc-title">Trace Styles — Overview</span>
+      </div>
+      <div class="acc-body" id="accBodyOvTrace">
+        <div id="overviewTraceStyles">
+          <p style="font-size:.78rem;color:var(--text-muted)">Run fit to populate.</p>
+        </div>
+        <div class="sec-gap"></div>
+      </div>
+
+      <!-- 6. Trace Styles — Detail -->
+      <div class="acc-header" id="accHdrDtTrace" onclick="toggleAcc('accBodyDtTrace','accHdrDtTrace')">
+        <span class="arrow">&#9660;</span>
+        <span class="acc-title">Trace Styles — Detail</span>
+      </div>
+      <div class="acc-body" id="accBodyDtTrace">
+        <div id="detailTraceStyles">
+          <p style="font-size:.78rem;color:var(--text-muted)">Run fit to populate.</p>
+        </div>
+        <div class="sec-gap"></div>
+      </div>
+
     </div>
   </div>
 
@@ -761,6 +901,7 @@ async function runFit() {
       return;
     }
     _lastFitData = data;
+    _traceControlsBuilt = false;
     renderResults(data);
     $('downloadBtn').disabled = false;
   } catch (e) {
@@ -803,14 +944,385 @@ async function downloadResults() {
 }
 
 /* ── Rendering (stubs — full implementation in Task 9) ─────────────────────── */
+let _traceControlsBuilt = false;
+
 function renderResults(data) {
   $('preCalcMsg').style.display = 'none';
   $('resultsArea').style.display = '';
-  console.log('Fit results:', data);
+
+  const cfg = getSettings();
+
+  // 1. Summary bar
+  renderSummaryBar(data);
+
+  // 2. Overview chart
+  renderOverviewChart(data, cfg);
+
+  // 3. Populate detail selector dropdown
+  populateDetailSelector(data);
+
+  // 4. Detail chart for currently selected bias
+  const selectedIndex = parseInt($('detailSelect').value) || 0;
+  renderDetailChart(data, selectedIndex, cfg);
+
+  // 5. Results table
+  renderResultsTable(data);
+
+  // 6. Build trace style controls (only on first render)
+  if (!_traceControlsBuilt) {
+    buildOverviewTraceControls(data);
+    buildDetailTraceControls(data);
+    _traceControlsBuilt = true;
+  }
 }
 
 function onSettingChange() {
   if (_lastFitData) renderResults(_lastFitData);
+}
+
+function getSettings() {
+  return {
+    lineWidth: parseFloat($('lineWidth')?.value) || 2.5,
+    frameWidth: parseFloat($('frameWidth')?.value) || 1.5,
+    aspectRatio: $('aspectRatio')?.value || '4:3',
+    titleFont: parseInt($('titleFont')?.value) || 16,
+    axisLabelFont: parseInt($('axisLabelFont')?.value) || 14,
+    tickFont: parseInt($('tickFont')?.value) || 12,
+    legendFont: parseInt($('legendFont')?.value) || 11,
+    fontWeight: $('fontWeight')?.value || 'normal',
+    exportWidth: parseInt($('exportWidth')?.value) || 1600,
+    pubMode: $('pubMode')?.checked || false,
+    ovXMin: parseFloat($('ovXMin')?.value) || undefined,
+    ovXMax: parseFloat($('ovXMax')?.value) || undefined,
+    ovYMin: parseFloat($('ovYMin')?.value) || undefined,
+    ovYMax: parseFloat($('ovYMax')?.value) || undefined,
+    dtXMin: parseFloat($('dtXMin')?.value) || undefined,
+    dtXMax: parseFloat($('dtXMax')?.value) || undefined,
+    dtYMin: parseFloat($('dtYMin')?.value) || undefined,
+    dtYMax: parseFloat($('dtYMax')?.value) || undefined,
+  };
+}
+
+function renderSummaryBar(data) {
+  const bar = $('summaryBar');
+  bar.innerHTML = `
+    <span><strong>Emitters:</strong> ${data.number_of_emitters} (${data.emitter_names.join(', ')})</span>
+    <span><strong>EL Spectra:</strong> ${data.number_of_el_spectra}</span>
+    <span><strong>Wavelength:</strong> ${data.wavelength_range[0].toFixed(0)}\u2013${data.wavelength_range[1].toFixed(0)} nm</span>
+  `;
+}
+
+function renderOverviewChart(data, cfg) {
+  const colors = ['#4f8ef7','#f74f6a','#22c55e','#f59e0b','#a855f7','#ec4899','#06b6d4','#84cc16'];
+
+  const traces = [];
+  data.per_spectrum_results.forEach((result, i) => {
+    const color = getOverviewTraceColor(i) || colors[i % colors.length];
+    const visible = isOverviewTraceVisible(i);
+
+    // Experimental (solid)
+    traces.push({
+      x: data.common_wavelength,
+      y: result.reconstructed_spectrum.map((v, j) => v + result.residual[j]),
+      name: result.label + ' (exp)',
+      mode: 'lines',
+      line: { color, width: cfg.lineWidth, dash: 'solid' },
+      visible: visible,
+      legendgroup: result.label,
+    });
+
+    // Reconstructed (dashed)
+    traces.push({
+      x: data.common_wavelength,
+      y: result.reconstructed_spectrum,
+      name: result.label + ' (fit)',
+      mode: 'lines',
+      line: { color, width: cfg.lineWidth, dash: 'dash' },
+      visible: visible,
+      legendgroup: result.label,
+      showlegend: false,
+    });
+  });
+
+  const dark = document.body.classList.contains('dark');
+  const pubMode = cfg.pubMode;
+  const bgColor = pubMode ? '#ffffff' : (dark ? '#1a1d27' : '#ffffff');
+  const textColor = pubMode ? '#111111' : (dark ? '#e4e6f0' : '#1a1d27');
+  const gridColor = pubMode ? '#cccccc' : (dark ? '#2e3250' : '#d0d3e8');
+
+  const [w, h] = getAspectDimensions(cfg.aspectRatio);
+
+  const layout = {
+    title: { text: 'Overview: All EL Spectra', font: { size: cfg.titleFont, color: textColor, weight: cfg.fontWeight } },
+    xaxis: {
+      title: { text: 'Wavelength (nm)', font: { size: cfg.axisLabelFont, color: textColor } },
+      tickfont: { size: cfg.tickFont, color: textColor },
+      gridcolor: gridColor,
+      linecolor: textColor,
+      linewidth: cfg.frameWidth,
+      mirror: true,
+      range: [cfg.ovXMin, cfg.ovXMax],
+    },
+    yaxis: {
+      title: { text: 'Intensity (a.u.)', font: { size: cfg.axisLabelFont, color: textColor } },
+      tickfont: { size: cfg.tickFont, color: textColor },
+      gridcolor: gridColor,
+      linecolor: textColor,
+      linewidth: cfg.frameWidth,
+      mirror: true,
+      range: [cfg.ovYMin, cfg.ovYMax],
+    },
+    legend: { font: { size: cfg.legendFont, color: textColor } },
+    paper_bgcolor: bgColor,
+    plot_bgcolor: bgColor,
+    margin: { t: 50, r: 30, b: 60, l: 70 },
+    width: w, height: h,
+  };
+
+  Plotly.react('overviewChart', traces, layout, { responsive: true });
+}
+
+function renderDetailChart(data, selectedIndex, cfg) {
+  const result = data.per_spectrum_results[selectedIndex];
+  if (!result) return;
+
+  const dark = document.body.classList.contains('dark');
+  const pubMode = cfg.pubMode;
+  const bgColor = pubMode ? '#ffffff' : (dark ? '#1a1d27' : '#ffffff');
+  const textColor = pubMode ? '#111111' : (dark ? '#e4e6f0' : '#1a1d27');
+  const gridColor = pubMode ? '#cccccc' : (dark ? '#2e3250' : '#d0d3e8');
+
+  const experimental = result.reconstructed_spectrum.map((v, j) => v + result.residual[j]);
+  const emitterColors = ['#4f8ef7','#f74f6a','#22c55e','#f59e0b','#a855f7','#ec4899'];
+
+  const traces = [];
+
+  // Experimental
+  traces.push({
+    x: data.common_wavelength,
+    y: experimental,
+    name: 'Experimental',
+    mode: 'lines',
+    line: { color: getDetailTraceColor(0) || (dark && !pubMode ? '#e4e6f0' : '#111111'), width: cfg.lineWidth + 0.5, dash: getDetailTraceDash(0) || 'solid' },
+    visible: isDetailTraceVisible(0),
+  });
+
+  // Each emitter decomposition
+  data.emitter_names.forEach((name, i) => {
+    const emitterSpectrum = data.cavity_modified_spectra[i].map(v => v * result.coefficients[i]);
+    traces.push({
+      x: data.common_wavelength,
+      y: emitterSpectrum,
+      name: name + ` (\u03B3=${result.exciton_partition_ratios[i].toFixed(3)})`,
+      mode: 'lines',
+      line: { color: getDetailTraceColor(i + 1) || emitterColors[i % emitterColors.length], width: cfg.lineWidth, dash: getDetailTraceDash(i + 1) || 'solid' },
+      visible: isDetailTraceVisible(i + 1),
+    });
+  });
+
+  // Reconstructed
+  const reconTraceIndex = 1 + data.emitter_names.length;
+  traces.push({
+    x: data.common_wavelength,
+    y: result.reconstructed_spectrum,
+    name: 'Reconstructed',
+    mode: 'lines',
+    line: { color: getDetailTraceColor(reconTraceIndex) || '#888888', width: cfg.lineWidth, dash: getDetailTraceDash(reconTraceIndex) || 'dash' },
+    visible: isDetailTraceVisible(reconTraceIndex),
+  });
+
+  // Residual
+  const residualTraceIndex = reconTraceIndex + 1;
+  traces.push({
+    x: data.common_wavelength,
+    y: result.residual,
+    name: 'Residual',
+    mode: 'lines',
+    line: { color: getDetailTraceColor(residualTraceIndex) || '#ef4444', width: cfg.lineWidth * 0.7, dash: getDetailTraceDash(residualTraceIndex) || 'dot' },
+    visible: isDetailTraceVisible(residualTraceIndex),
+    yaxis: 'y2',
+  });
+
+  // Annotation
+  const gammaText = data.emitter_names.map((name, i) =>
+    `\u03B3<sub>${name}</sub> = ${result.exciton_partition_ratios[i].toFixed(4)}`
+  ).join(', ');
+
+  const [w, h] = getAspectDimensions(cfg.aspectRatio);
+
+  const layout = {
+    title: { text: `Detail: ${result.label}`, font: { size: cfg.titleFont, color: textColor, weight: cfg.fontWeight } },
+    xaxis: {
+      title: { text: 'Wavelength (nm)', font: { size: cfg.axisLabelFont, color: textColor } },
+      tickfont: { size: cfg.tickFont, color: textColor },
+      gridcolor: gridColor,
+      linecolor: textColor,
+      linewidth: cfg.frameWidth,
+      mirror: true,
+      range: [cfg.dtXMin, cfg.dtXMax],
+    },
+    yaxis: {
+      title: { text: 'Intensity (a.u.)', font: { size: cfg.axisLabelFont, color: textColor } },
+      tickfont: { size: cfg.tickFont, color: textColor },
+      gridcolor: gridColor,
+      linecolor: textColor,
+      linewidth: cfg.frameWidth,
+      range: [cfg.dtYMin, cfg.dtYMax],
+      domain: [0.25, 1],
+    },
+    yaxis2: {
+      title: { text: 'Residual', font: { size: cfg.axisLabelFont * 0.85, color: textColor } },
+      tickfont: { size: cfg.tickFont, color: textColor },
+      gridcolor: gridColor,
+      linecolor: textColor,
+      linewidth: cfg.frameWidth,
+      domain: [0, 0.18],
+      zeroline: true,
+      zerolinecolor: gridColor,
+    },
+    legend: { font: { size: cfg.legendFont, color: textColor } },
+    annotations: [{
+      x: 0.02, y: 0.98, xref: 'paper', yref: 'paper',
+      text: gammaText + `<br>R\u00B2 = ${result.r_squared.toFixed(6)}`,
+      showarrow: false,
+      font: { size: cfg.legendFont, color: textColor },
+      bgcolor: bgColor,
+      bordercolor: gridColor,
+      borderwidth: 1,
+      borderpad: 4,
+    }],
+    paper_bgcolor: bgColor,
+    plot_bgcolor: bgColor,
+    margin: { t: 50, r: 30, b: 60, l: 70 },
+    width: w, height: h,
+  };
+
+  Plotly.react('detailChart', traces, layout, { responsive: true });
+}
+
+function populateDetailSelector(data) {
+  const sel = $('detailSelect');
+  const currentVal = sel.value;
+  sel.innerHTML = '';
+  data.per_spectrum_results.forEach((r, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = r.label;
+    sel.appendChild(opt);
+  });
+  if (currentVal && parseInt(currentVal) < data.per_spectrum_results.length) {
+    sel.value = currentVal;
+  }
+}
+
+function renderResultsTable(data) {
+  const wrap = $('resultsTableWrap');
+  const numEmitters = data.number_of_emitters;
+
+  let html = '<div class="result-title" onclick="toggleTableWrap(this)"><span>Fitting Results</span><span class="arr">\u25BE</span></div>';
+  html += '<div class="result-table-wrap" style="overflow-x:auto">';
+  html += '<table class="result-table"><thead><tr>';
+  html += '<th>Label</th>';
+  data.emitter_names.forEach(name => { html += `<th>\u03B3<sub>${name}</sub></th>`; });
+  data.emitter_names.forEach(name => { html += `<th>Coeff<sub>${name}</sub></th>`; });
+  html += '<th>MSE</th><th>R\u00B2</th></tr></thead><tbody>';
+
+  data.per_spectrum_results.forEach(r => {
+    html += '<tr>';
+    html += `<td>${r.label}</td>`;
+    r.exciton_partition_ratios.forEach(g => { html += `<td>${g.toFixed(4)}</td>`; });
+    r.coefficients.forEach(c => { html += `<td>${c.toExponential(3)}</td>`; });
+    html += `<td>${r.mean_square_error.toExponential(3)}</td>`;
+    html += `<td>${r.r_squared.toFixed(6)}</td>`;
+    html += '</tr>';
+  });
+
+  // Summary row
+  const s = data.summary;
+  html += '<tr class="summary-row">';
+  html += '<td><strong>Mean \u00B1 Std</strong></td>';
+  for (let i = 0; i < numEmitters; i++) {
+    html += `<td>${s.mean_exciton_partition_ratios[i].toFixed(4)} \u00B1 ${s.std_exciton_partition_ratios[i].toFixed(4)}</td>`;
+  }
+  for (let i = 0; i < numEmitters; i++) {
+    html += `<td>${s.mean_coefficients[i].toExponential(3)} \u00B1 ${s.std_coefficients[i].toExponential(3)}</td>`;
+  }
+  html += `<td>${s.mean_mean_square_error.toExponential(3)}</td>`;
+  html += `<td>${s.mean_r_squared.toFixed(6)}</td>`;
+  html += '</tr></tbody></table></div>';
+
+  wrap.innerHTML = html;
+}
+
+function toggleTableWrap(titleEl) {
+  titleEl.classList.toggle('closed');
+  const wrap = titleEl.nextElementSibling;
+  wrap.style.display = wrap.style.display === 'none' ? '' : 'none';
+}
+
+function getAspectDimensions(ratio) {
+  const container = $('mid_panel');
+  const w = container?.clientWidth - 32 || 600;
+  const ratios = { '4:3': 3/4, '3:2': 2/3, '16:9': 9/16, '1:1': 1 };
+  const r = ratios[ratio] || 3/4;
+  return [w, Math.round(w * r)];
+}
+
+/* ── Trace style helpers ── */
+function buildOverviewTraceControls(data) {
+  const container = $('overviewTraceStyles');
+  if (!container) return;
+  const colors = ['#4f8ef7','#f74f6a','#22c55e','#f59e0b','#a855f7','#ec4899','#06b6d4','#84cc16'];
+  let html = '';
+  data.per_spectrum_results.forEach((r, i) => {
+    html += `<div class="trace-row">
+      <input type="checkbox" id="ovVis${i}" checked onchange="onSettingChange()">
+      <input type="color" id="ovColor${i}" value="${colors[i % colors.length]}" onchange="onSettingChange()">
+      <span class="trace-name">${r.label}</span>
+    </div>`;
+  });
+  container.innerHTML = html;
+}
+
+function buildDetailTraceControls(data) {
+  const container = $('detailTraceStyles');
+  if (!container) return;
+  const dark = document.body.classList.contains('dark');
+  const defaultColors = [dark ? '#e4e6f0' : '#111111', ...['#4f8ef7','#f74f6a','#22c55e','#f59e0b','#a855f7','#ec4899'], '#888888', '#ef4444'];
+  const defaultDash = ['solid', ...data.emitter_names.map(() => 'solid'), 'dash', 'dot'];
+  const names = ['Experimental', ...data.emitter_names, 'Reconstructed', 'Residual'];
+
+  let html = '';
+  names.forEach((name, i) => {
+    html += `<div class="trace-row">
+      <input type="checkbox" id="dtVis${i}" checked onchange="onSettingChange()">
+      <input type="color" id="dtColor${i}" value="${defaultColors[i] || '#888888'}" onchange="onSettingChange()">
+      <select id="dtDash${i}" class="form-input" style="width:70px;padding:2px 4px;font-size:.75rem" onchange="onSettingChange()">
+        <option value="solid"${defaultDash[i]==='solid'?' selected':''}>Solid</option>
+        <option value="dash"${defaultDash[i]==='dash'?' selected':''}>Dash</option>
+        <option value="dot"${defaultDash[i]==='dot'?' selected':''}>Dot</option>
+        <option value="dashdot">DashDot</option>
+      </select>
+      <span class="trace-name">${name}</span>
+    </div>`;
+  });
+  container.innerHTML = html;
+}
+
+function getOverviewTraceColor(i) { return $('ovColor' + i)?.value; }
+function isOverviewTraceVisible(i) { return $('ovVis' + i)?.checked !== false; }
+function getDetailTraceColor(i) { return $('dtColor' + i)?.value; }
+function getDetailTraceDash(i) { return $('dtDash' + i)?.value; }
+function isDetailTraceVisible(i) { return $('dtVis' + i)?.checked !== false; }
+
+function downloadChart(divId, format) {
+  const cfg = getSettings();
+  Plotly.downloadImage(divId, {
+    format: format,
+    width: cfg.exportWidth,
+    height: Math.round(cfg.exportWidth * 0.75),
+    filename: divId + '_export',
+  });
 }
 
 /* ── Init ──────────────────────────────────────────────────────────────────── */
