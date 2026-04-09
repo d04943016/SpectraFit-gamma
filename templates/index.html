@@ -380,12 +380,18 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
       </div>
       <div class="acc-body" id="accBodyLines">
         <div class="form-label">Line Width</div>
-        <input type="range" id="lineWidth" class="form-input" min="0.5" max="8" step="0.5" value="2.5"
-               oninput="onSettingChange()" style="padding:0">
-        <div class="form-label" style="margin-top:6px">Frame Width</div>
-        <input type="range" id="frameWidth" class="form-input" min="0.5" max="4" step="0.5" value="1.5"
-               oninput="onSettingChange()" style="padding:0">
-        <div class="form-label" style="margin-top:6px">Aspect Ratio</div>
+        <input type="number" id="lineWidth" class="form-input" min="0.5" max="10" step="0.5" value="2.5"
+               oninput="onSettingChange()">
+        <div class="form-label" style="margin-top:4px">Marker Size</div>
+        <input type="number" id="markerSize" class="form-input" min="2" max="24" step="1" value="8"
+               oninput="onSettingChange()">
+        <div class="form-label" style="margin-top:4px">Marker Every</div>
+        <input type="number" id="markerEvery" class="form-input" min="1" max="200" step="1" value="20"
+               oninput="onSettingChange()">
+        <div class="form-label" style="margin-top:4px">Frame Width</div>
+        <input type="number" id="frameWidth" class="form-input" min="0.5" max="5" step="0.5" value="1.5"
+               oninput="onSettingChange()">
+        <div class="form-label" style="margin-top:4px">Aspect Ratio</div>
         <select id="aspectRatio" class="form-input" onchange="onSettingChange()">
           <option value="4:3" selected>4:3</option>
           <option value="3:2">3:2</option>
@@ -449,10 +455,6 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
       <div class="acc-body" id="accBodyExport">
         <div class="form-label">Export Width (px)</div>
         <input type="number" id="exportWidth" class="form-input" min="400" max="6000" value="1600" onchange="onSettingChange()">
-        <div style="margin-top:6px;display:flex;align-items:center;gap:6px">
-          <input type="checkbox" id="pubMode" class="cb" onchange="onSettingChange()">
-          <label for="pubMode" class="form-label" style="margin:0;cursor:pointer">Publication Mode</label>
-        </div>
         <div class="sec-gap"></div>
       </div>
 
@@ -1019,6 +1021,8 @@ function onSettingChange() {
 function getSettings() {
   return {
     lineWidth: parseFloat($('lineWidth')?.value) || 2.5,
+    markerSize: parseInt($('markerSize')?.value) || 8,
+    markerEvery: parseInt($('markerEvery')?.value) || 20,
     frameWidth: parseFloat($('frameWidth')?.value) || 1.5,
     aspectRatio: $('aspectRatio')?.value || '4:3',
     titleFont: parseInt($('titleFont')?.value) || 16,
@@ -1027,7 +1031,6 @@ function getSettings() {
     legendFont: parseInt($('legendFont')?.value) || 11,
     fontWeight: parseInt($('fontWeight')?.value) || 400,
     exportWidth: parseInt($('exportWidth')?.value) || 1600,
-    pubMode: $('pubMode')?.checked || false,
     ovXMin: parseFloat($('ovXMin')?.value) || undefined,
     ovXMax: parseFloat($('ovXMax')?.value) || undefined,
     ovYMin: parseFloat($('ovYMin')?.value) || undefined,
@@ -1054,20 +1057,23 @@ function renderOverviewChart(data, cfg) {
   const traces = [];
   data.per_spectrum_results.forEach((result, i) => {
     const color = getOverviewTraceColor(i) || colors[i % colors.length];
+    const sym = getOverviewTraceSym(i);
     const visible = isOverviewTraceVisible(i);
+    const nShow = Math.max(2, Math.ceil(data.common_wavelength.length / cfg.markerEvery));
 
-    // Experimental (solid)
+    // Experimental (solid + markers)
     traces.push({
       x: data.common_wavelength,
       y: result.reconstructed_spectrum.map((v, j) => v + result.residual[j]),
       name: result.label + ' (exp)',
-      mode: 'lines',
+      mode: 'lines+markers',
       line: { color, width: cfg.lineWidth, dash: 'solid' },
+      marker: { symbol: sym, size: cfg.markerSize, color, maxdisplayed: nShow },
       visible: visible,
       legendgroup: result.label,
     });
 
-    // Reconstructed (dashed)
+    // Reconstructed (dashed, no markers)
     traces.push({
       x: data.common_wavelength,
       y: result.reconstructed_spectrum,
@@ -1081,10 +1087,9 @@ function renderOverviewChart(data, cfg) {
   });
 
   const dark = document.body.classList.contains('dark');
-  const pubMode = cfg.pubMode;
-  const bgColor = pubMode ? '#ffffff' : (dark ? '#1a1d27' : '#ffffff');
-  const textColor = pubMode ? '#111111' : (dark ? '#e4e6f0' : '#1a1d27');
-  const gridColor = pubMode ? '#cccccc' : (dark ? '#2e3250' : '#d0d3e8');
+  const bgColor = dark ? '#1a1d27' : '#ffffff';
+  const textColor = dark ? '#e4e6f0' : '#1a1d27';
+  const gridColor = dark ? '#2e3250' : '#d0d3e8';
 
   const [w, h] = getAspectDimensions(cfg.aspectRatio);
   const fw = cfg.fontWeight;
@@ -1124,13 +1129,13 @@ function renderDetailChart(data, selectedIndex, cfg) {
   if (!result) return;
 
   const dark = document.body.classList.contains('dark');
-  const pubMode = cfg.pubMode;
-  const bgColor = pubMode ? '#ffffff' : (dark ? '#1a1d27' : '#ffffff');
-  const textColor = pubMode ? '#111111' : (dark ? '#e4e6f0' : '#1a1d27');
-  const gridColor = pubMode ? '#cccccc' : (dark ? '#2e3250' : '#d0d3e8');
+  const bgColor = dark ? '#1a1d27' : '#ffffff';
+  const textColor = dark ? '#e4e6f0' : '#1a1d27';
+  const gridColor = dark ? '#2e3250' : '#d0d3e8';
 
   const experimental = result.reconstructed_spectrum.map((v, j) => v + result.residual[j]);
   const emitterColors = ['#4f8ef7','#f74f6a','#22c55e','#f59e0b','#a855f7','#ec4899'];
+  const nShow = Math.max(2, Math.ceil(data.common_wavelength.length / cfg.markerEvery));
 
   const traces = [];
 
@@ -1139,8 +1144,9 @@ function renderDetailChart(data, selectedIndex, cfg) {
     x: data.common_wavelength,
     y: experimental,
     name: 'Experimental',
-    mode: 'lines',
-    line: { color: getDetailTraceColor(0) || (dark && !pubMode ? '#e4e6f0' : '#111111'), width: cfg.lineWidth + 0.5, dash: getDetailTraceDash(0) || 'solid' },
+    mode: 'lines+markers',
+    line: { color: getDetailTraceColor(0) || textColor, width: cfg.lineWidth + 0.5, dash: getDetailTraceDash(0) || 'solid' },
+    marker: { symbol: getDetailTraceSym(0), size: cfg.markerSize, maxdisplayed: nShow },
     visible: isDetailTraceVisible(0),
   });
 
@@ -1150,9 +1156,10 @@ function renderDetailChart(data, selectedIndex, cfg) {
     traces.push({
       x: data.common_wavelength,
       y: emitterSpectrum,
-      name: name + ` (\u03B3=${result.exciton_partition_ratios[i].toFixed(3)})`,
-      mode: 'lines',
+      name: name + ` (\u03B3=${result.exciton_partition_ratios[i].toFixed(2)})`,
+      mode: 'lines+markers',
       line: { color: getDetailTraceColor(i + 1) || emitterColors[i % emitterColors.length], width: cfg.lineWidth, dash: getDetailTraceDash(i + 1) || 'solid' },
+      marker: { symbol: getDetailTraceSym(i + 1), size: cfg.markerSize, maxdisplayed: nShow },
       visible: isDetailTraceVisible(i + 1),
     });
   });
@@ -1163,8 +1170,9 @@ function renderDetailChart(data, selectedIndex, cfg) {
     x: data.common_wavelength,
     y: result.reconstructed_spectrum,
     name: 'Reconstructed',
-    mode: 'lines',
+    mode: 'lines+markers',
     line: { color: getDetailTraceColor(reconTraceIndex) || '#888888', width: cfg.lineWidth, dash: getDetailTraceDash(reconTraceIndex) || 'dash' },
+    marker: { symbol: getDetailTraceSym(reconTraceIndex), size: cfg.markerSize * 0.8, maxdisplayed: nShow },
     visible: isDetailTraceVisible(reconTraceIndex),
   });
 
@@ -1180,16 +1188,17 @@ function renderDetailChart(data, selectedIndex, cfg) {
     yaxis: 'y2',
   });
 
-  // Annotation
-  const gammaText = data.emitter_names.map((name, i) =>
-    `\u03B3<sub>${name}</sub> = ${result.exciton_partition_ratios[i].toFixed(4)}`
-  ).join(', ');
+  // Annotation — each gamma on its own line, 2 decimal places
+  const gammaLines = data.emitter_names.map((name, i) =>
+    `\u03B3<sub>${name}</sub> = ${result.exciton_partition_ratios[i].toFixed(2)}`
+  );
+  gammaLines.push(`R\u00B2 = ${result.r_squared.toFixed(4)}`);
 
   const [w, h] = getAspectDimensions(cfg.aspectRatio);
   const fw = cfg.fontWeight;
 
   const layout = {
-    title: { text: `Detail: ${result.label}`, font: { size: cfg.titleFont, color: textColor, weight: fw } },
+    title: { text: result.label, font: { size: cfg.titleFont, color: textColor, weight: fw }, x: 0, xref: 'paper' },
     xaxis: {
       title: { text: 'Wavelength (nm)', font: { size: cfg.axisLabelFont, color: textColor, weight: fw } },
       tickfont: { size: cfg.tickFont, color: textColor, weight: fw },
@@ -1206,32 +1215,33 @@ function renderDetailChart(data, selectedIndex, cfg) {
       linecolor: textColor,
       linewidth: cfg.frameWidth,
       range: [cfg.dtYMin, cfg.dtYMax],
-      domain: [0.25, 1],
+      domain: [0.3, 1],
     },
     yaxis2: {
-      title: { text: 'Residual', font: { size: cfg.axisLabelFont * 0.85, color: textColor, weight: fw } },
-      tickfont: { size: cfg.tickFont, color: textColor, weight: fw },
+      title: { text: 'Residual', font: { size: cfg.axisLabelFont * 0.8, color: textColor, weight: fw } },
+      tickfont: { size: cfg.tickFont * 0.85, color: textColor, weight: fw },
       gridcolor: gridColor,
       linecolor: textColor,
       linewidth: cfg.frameWidth,
-      domain: [0, 0.18],
+      domain: [0, 0.22],
       zeroline: true,
       zerolinecolor: gridColor,
     },
-    legend: { font: { size: cfg.legendFont, color: textColor, weight: fw } },
+    legend: { font: { size: cfg.legendFont, color: textColor, weight: fw }, orientation: 'h', y: -0.18, x: 0.5, xanchor: 'center' },
     annotations: [{
-      x: 0.02, y: 0.98, xref: 'paper', yref: 'paper',
-      text: gammaText + `<br>R\u00B2 = ${result.r_squared.toFixed(6)}`,
+      x: 0.02, y: 0.97, xref: 'paper', yref: 'paper',
+      text: gammaLines.join('<br>'),
       showarrow: false,
       font: { size: cfg.legendFont, color: textColor, weight: fw },
       bgcolor: bgColor,
       bordercolor: gridColor,
       borderwidth: 1,
       borderpad: 4,
+      align: 'left',
     }],
     paper_bgcolor: bgColor,
     plot_bgcolor: bgColor,
-    margin: { t: 50, r: 30, b: 60, l: 70 },
+    margin: { t: 40, r: 30, b: 80, l: 70 },
     width: w, height: h,
   };
 
@@ -1342,15 +1352,25 @@ function switchMidTab(tabId, btn) {
 }
 
 /* ── Trace style helpers ── */
+const SYMBOLS = [
+  'circle','square','diamond','triangle-up','cross','x',
+  'circle-open','square-open','diamond-open','triangle-up-open','cross-open','x-open',
+];
+function _symOpts(sel) {
+  return SYMBOLS.map(s => `<option value="${s}"${s===sel?' selected':''}>${s}</option>`).join('');
+}
+
 function buildOverviewTraceControls(data) {
   const container = $('overviewTraceStyles');
   if (!container) return;
   const colors = ['#4f8ef7','#f74f6a','#22c55e','#f59e0b','#a855f7','#ec4899','#06b6d4','#84cc16'];
+  const defaultSyms = ['circle','square','diamond','triangle-up','cross','x','circle-open','square-open'];
   let html = '';
   data.per_spectrum_results.forEach((r, i) => {
     html += `<div class="trace-row">
       <input type="checkbox" id="ovVis${i}" checked onchange="onSettingChange()">
       <input type="color" id="ovColor${i}" value="${colors[i % colors.length]}" onchange="onSettingChange()">
+      <select id="ovSym${i}" class="form-input" style="width:68px;padding:2px 4px;font-size:.72rem" onchange="onSettingChange()">${_symOpts(defaultSyms[i % defaultSyms.length])}</select>
       <span class="trace-name">${r.label}</span>
     </div>`;
   });
@@ -1363,6 +1383,7 @@ function buildDetailTraceControls(data) {
   const dark = document.body.classList.contains('dark');
   const defaultColors = [dark ? '#e4e6f0' : '#111111', ...['#4f8ef7','#f74f6a','#22c55e','#f59e0b','#a855f7','#ec4899'], '#888888', '#ef4444'];
   const defaultDash = ['solid', ...data.emitter_names.map(() => 'solid'), 'dash', 'dot'];
+  const defaultSyms = ['circle', ...['square','diamond','triangle-up','cross','x'], 'circle-open', 'x-open'];
   const names = ['Experimental', ...data.emitter_names, 'Reconstructed', 'Residual'];
 
   let html = '';
@@ -1370,12 +1391,13 @@ function buildDetailTraceControls(data) {
     html += `<div class="trace-row">
       <input type="checkbox" id="dtVis${i}" checked onchange="onSettingChange()">
       <input type="color" id="dtColor${i}" value="${defaultColors[i] || '#888888'}" onchange="onSettingChange()">
-      <select id="dtDash${i}" class="form-input" style="width:70px;padding:2px 4px;font-size:.75rem" onchange="onSettingChange()">
+      <select id="dtDash${i}" class="form-input" style="width:62px;padding:2px 4px;font-size:.72rem" onchange="onSettingChange()">
         <option value="solid"${defaultDash[i]==='solid'?' selected':''}>Solid</option>
         <option value="dash"${defaultDash[i]==='dash'?' selected':''}>Dash</option>
         <option value="dot"${defaultDash[i]==='dot'?' selected':''}>Dot</option>
         <option value="dashdot">DashDot</option>
       </select>
+      <select id="dtSym${i}" class="form-input" style="width:68px;padding:2px 4px;font-size:.72rem" onchange="onSettingChange()">${_symOpts(defaultSyms[i % defaultSyms.length])}</select>
       <span class="trace-name">${name}</span>
     </div>`;
   });
@@ -1383,9 +1405,11 @@ function buildDetailTraceControls(data) {
 }
 
 function getOverviewTraceColor(i) { return $('ovColor' + i)?.value; }
+function getOverviewTraceSym(i) { return $('ovSym' + i)?.value || 'circle'; }
 function isOverviewTraceVisible(i) { return $('ovVis' + i)?.checked !== false; }
 function getDetailTraceColor(i) { return $('dtColor' + i)?.value; }
 function getDetailTraceDash(i) { return $('dtDash' + i)?.value; }
+function getDetailTraceSym(i) { return $('dtSym' + i)?.value || 'circle'; }
 function isDetailTraceVisible(i) { return $('dtVis' + i)?.checked !== false; }
 
 function downloadChart(divId, format) {
