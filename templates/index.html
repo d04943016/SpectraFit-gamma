@@ -217,6 +217,24 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
 .btn-sm{background:var(--bg-input);border:1px solid var(--border);color:var(--text-muted);
   padding:2px 10px;border-radius:4px;font-size:.75rem}
 .btn-sm:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ── Inline tooltip badge ── */
+.tip{display:inline-flex;align-items:center;justify-content:center;
+     width:14px;height:14px;border-radius:50%;background:var(--accent-soft);
+     color:var(--accent);font-size:.65rem;font-weight:700;cursor:default;
+     border:1px solid var(--accent);line-height:1;vertical-align:middle;margin-left:3px}
+
+/* ── About modal tabs ── */
+.about-tabs { display:flex; gap:2px; margin-bottom:1rem; border-bottom:2px solid var(--border); }
+.about-tab { background:none; border:none; color:var(--text-muted); padding:6px 14px;
+  font-size:.88rem; border-bottom:2px solid transparent; margin-bottom:-2px; }
+.about-tab:hover { color:var(--text-main); }
+.about-tab.active { color:var(--accent); border-bottom-color:var(--accent); font-weight:600; }
+.about-tab-content { display:none; }
+.about-tab-content.active { display:block; }
+.about-tab-content h3 { margin-bottom:.5rem; }
+.about-tab-content h4 { margin-top:.8rem; margin-bottom:.3rem; font-size:.92rem; }
+.about-tab-content p { font-size:.88rem; line-height:1.55; margin-bottom:.4rem; }
 </style>
 </head>
 <body class="dark">
@@ -245,7 +263,7 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
         <span class="acc-title">Emitter Setup</span>
       </div>
       <div class="acc-body" id="accBodyEmitter">
-        <div class="form-label">Number of emitters</div>
+        <div class="form-label">Number of emitters <span class="tip" onmouseenter="showTooltip(event,'Number of emitters in the white OLED emitting layer (2–6)')" onmouseleave="hideTooltip()">i</span></div>
         <div class="spinner-wrap" style="margin-bottom:8px">
           <button class="spin-btn" onclick="changeEmitterCount(-1)">&#8722;</button>
           <input type="number" id="emitterCount" class="form-input" value="2" min="2" max="6"
@@ -267,6 +285,7 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
       <div class="acc-header" id="accHdrEL" onclick="toggleAcc('accBodyEL','accHdrEL')">
         <span class="arrow">&#9660;</span>
         <span class="acc-title">EL Spectra</span>
+        <span class="tip" onmouseenter="showTooltip(event,'Experimental white OLED electroluminescence spectra at different bias voltages')" onmouseleave="hideTooltip()">i</span>
       </div>
       <div class="acc-body" id="accBodyEL">
         <button class="btn-upload" onclick="$('elFileInput').click()">
@@ -294,8 +313,9 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
         <span class="acc-title">Analysis</span>
       </div>
       <div class="acc-body" id="accBodyAnalysis">
-        <button class="btn btn-outline btn-block" onclick="loadExample()" style="margin-bottom:6px">
-          Load Example
+        <button class="btn btn-outline btn-block" onclick="loadExample()" style="margin-bottom:6px"
+                onmouseenter="showTooltip(event,'Load example data: 2 emitters (blue TADF + orange-red phosphor) and 5 EL spectra at different biases')" onmouseleave="hideTooltip()">
+          Load Example <span class="tip" style="pointer-events:none">i</span>
         </button>
         <button class="btn btn-primary btn-block" id="fitBtn" onclick="runFit()" disabled
                 style="margin-bottom:6px">
@@ -467,22 +487,50 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
 
 <!-- ── About Modal ─────────────────────────────────────────────────────────── -->
 <div class="modal-overlay" id="aboutModal">
-  <div class="modal-box">
+  <div class="modal-box" style="max-width:560px">
     <button class="modal-close" onclick="hideAbout()">&times;</button>
-    <h2>White OLED EL Spectrum Fitter</h2>
-    <p><strong>Wei-Kai Lee</strong> &mdash; CCWu Lab, National Taiwan University</p>
-    <p>
-      Decomposes white OLED electroluminescence spectra into individual emitter contributions,
-      extracting exciton partition ratios (&gamma;) for each emitter with optical microcavity effects
-      taken into account.
-    </p>
-    <p>
-      Based on the methodology in:<br>
-      CCWu 2022, <em>Organic Electronics</em> <strong>104</strong>, 106474.
-    </p>
-    <p style="color:var(--text-muted);font-size:.8rem;margin-top:.8rem">
-      Built with Flask + Plotly.js
-    </p>
+    <div class="about-tabs">
+      <button class="about-tab active" onclick="switchAboutTab('tabOverview',this)">Overview</button>
+      <button class="about-tab" onclick="switchAboutTab('tabTheory',this)">Theory</button>
+      <button class="about-tab" onclick="switchAboutTab('tabCredits',this)">Credits</button>
+    </div>
+    <div class="about-tab-content active" id="tabOverview">
+      <h3>White OLED EL Spectrum Fitter</h3>
+      <p>Decomposes white OLED electroluminescence (EL) spectra into individual emitter contributions, extracting exciton partition ratios (&gamma;) for each emitter.</p>
+      <h4>Workflow</h4>
+      <ol style="padding-left:1.2rem;font-size:.88rem;line-height:1.6">
+        <li>Upload <strong>cavity-modified spectra</strong> for each emitter (pre-computed via optical simulation)</li>
+        <li>Upload <strong>experimental white EL spectra</strong> at different bias voltages</li>
+        <li>Click <strong>Fit</strong> to decompose and extract &gamma; values</li>
+        <li>Review results in overview/detail charts and the results table</li>
+        <li>Download fitting results as CSV</li>
+      </ol>
+    </div>
+    <div class="about-tab-content" id="tabTheory">
+      <h3>Fitting Method</h3>
+      <p>The tool fits each experimental white EL spectrum as a weighted sum of cavity-modified emitter spectra:</p>
+      <p style="text-align:center;margin:.8rem 0;font-style:italic">
+        Sp<sub>White</sub>(&lambda;) = A &middot; Sp<sub>Cal,1</sub>(&lambda;) + B &middot; Sp<sub>Cal,2</sub>(&lambda;) + &hellip;
+      </p>
+      <p>Coefficients A, B, &hellip; are determined by minimizing the mean square error (MSE) between the experimental and reconstructed spectra. This is solved analytically via matrix inversion.</p>
+      <p>The exciton partition ratio for emitter <em>i</em> is:</p>
+      <p style="text-align:center;margin:.8rem 0;font-style:italic">
+        &gamma;<sub>i</sub> = Coeff<sub>i</sub> / &sum; Coeff
+      </p>
+      <p>&gamma;<sub>i</sub> represents the fraction of total excitons that ultimately emit from emitter <em>i</em> during electroluminescence.</p>
+      <h4>Why Cavity-Modified Spectra?</h4>
+      <p>In an OLED device, the optical microcavity modifies both the spectral shape and intensity of each emitter's emission. Using intrinsic (PL) spectra directly would yield incorrect &gamma; values because the EL spectrum already includes these cavity effects.</p>
+    </div>
+    <div class="about-tab-content" id="tabCredits">
+      <h3>Credits</h3>
+      <p><strong>Author:</strong> Wei-Kai Lee</p>
+      <p><strong>Group:</strong> CCWu Lab, National Taiwan University</p>
+      <p style="margin-top:.6rem"><strong>Reference:</strong><br>
+        C.-W. Huang, T.-A. Lin, W.-K. Lee, et al.,
+        &ldquo;Analyses of emission efficiencies of white organic light-emitting diodes having multiple emitters in single emitting layer,&rdquo;
+        <em>Organic Electronics</em> <strong>104</strong>, 106474 (2022).</p>
+      <p style="margin-top:.6rem;color:var(--text-muted);font-size:.82rem">Built with Flask + Plotly.js</p>
+    </div>
   </div>
 </div>
 
@@ -638,7 +686,19 @@ function hideTooltip() {
 }
 
 /* ── About Modal ───────────────────────────────────────────────────────────── */
-function showAbout() { $('aboutModal').classList.add('show'); }
+function switchAboutTab(tabId, btn) {
+  document.querySelectorAll('.about-tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.about-tab').forEach(t => t.classList.remove('active'));
+  $(tabId).classList.add('active');
+  btn.classList.add('active');
+}
+function showAbout() {
+  document.querySelectorAll('.about-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.about-tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelector('.about-tab').classList.add('active');
+  $('tabOverview').classList.add('active');
+  $('aboutModal').classList.add('show');
+}
 function hideAbout() { $('aboutModal').classList.remove('show'); }
 $('aboutModal').addEventListener('click', e => { if (e.target === $('aboutModal')) hideAbout(); });
 
