@@ -380,6 +380,24 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
       </div>
       <div class="mid-tab-content" id="tabResultsContent">
         <div id="resultsTableWrap"></div>
+        <div style="margin-top:.8rem">
+          <div class="result-title" onclick="toggleTableWrap(this)">
+            <span>Color Science</span><span class="arr">&#9660;</span>
+          </div>
+          <div class="result-table-wrap">
+            <div id="colorMetricsTableWrap"></div>
+            <div style="margin-top:.6rem;display:flex;align-items:center;gap:8px;margin-bottom:6px">
+              <span class="form-label" style="margin:0">Diagram:</span>
+              <select id="chromaticitySelect" class="form-input" style="width:auto;min-width:140px"
+                      onchange="renderChromaticityDiagram()">
+                <option value="cie1931">CIE 1931 (x, y)</option>
+                <option value="cie1960">CIE 1960 (u, v)</option>
+                <option value="cie1976">CIE 1976 (u', v')</option>
+              </select>
+            </div>
+            <div id="chromaticityChart"></div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -1020,8 +1038,10 @@ function renderResults(data) {
   const selectedIndex = parseInt($('detailSelect').value) || 0;
   renderDetailChart(data, selectedIndex, cfg);
 
-  // 5. Results table
+  // 5. Results table + color metrics
   renderResultsTable(data);
+  renderColorMetricsTable(data);
+  renderChromaticityDiagram();
 
   // 6. Build trace style controls (only on first render)
   if (!_traceControlsBuilt) {
@@ -1326,6 +1346,102 @@ function renderResultsTable(data) {
   html += '</tr></tbody></table></div>';
 
   wrap.innerHTML = html;
+}
+
+function renderColorMetricsTable(data) {
+  const wrap = $('colorMetricsTableWrap');
+  let html = '<table class="result-table"><thead><tr>';
+  html += '<th>Label</th><th>CIE1931 x</th><th>CIE1931 y</th>';
+  html += '<th>CIE1960 u</th><th>CIE1960 v</th>';
+  html += "<th>CIE1976 u'</th><th>CIE1976 v'</th>";
+  html += '<th>CCT (K)</th><th>CRI Ra</th>';
+  html += '</tr></thead><tbody>';
+
+  data.per_spectrum_results.forEach(r => {
+    const cm = r.color_metrics || {};
+    html += '<tr>';
+    html += `<td>${r.label}</td>`;
+    html += `<td>${(cm.cie_1931_x ?? 0).toFixed(4)}</td>`;
+    html += `<td>${(cm.cie_1931_y ?? 0).toFixed(4)}</td>`;
+    html += `<td>${(cm.cie_1960_u ?? 0).toFixed(4)}</td>`;
+    html += `<td>${(cm.cie_1960_v ?? 0).toFixed(4)}</td>`;
+    html += `<td>${(cm.cie_1976_u_prime ?? 0).toFixed(4)}</td>`;
+    html += `<td>${(cm.cie_1976_v_prime ?? 0).toFixed(4)}</td>`;
+    html += `<td>${(cm.correlated_color_temperature ?? 0).toFixed(0)}</td>`;
+    html += `<td>${cm.color_rendering_index != null ? cm.color_rendering_index.toFixed(1) : 'N/A'}</td>`;
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+function renderChromaticityDiagram() {
+  if (!_lastFitData) return;
+  const data = _lastFitData;
+  const mode = $('chromaticitySelect').value;
+  const dark = document.body.classList.contains('dark');
+  const bgColor = dark ? '#1a1d27' : '#ffffff';
+  const textColor = dark ? '#e4e6f0' : '#1a1d27';
+  const gridColor = dark ? '#2e3250' : '#d0d3e8';
+  const locus = data.chromaticity_locus;
+  const colors = ['#4f8ef7','#f74f6a','#22c55e','#f59e0b','#a855f7','#ec4899','#06b6d4','#84cc16'];
+
+  let locusX, locusY, planckX, planckY, xlabel, ylabel, title;
+  let dataX = [], dataY = [], dataLabels = [];
+
+  data.per_spectrum_results.forEach(r => {
+    const cm = r.color_metrics || {};
+    dataLabels.push(r.label);
+    if (mode === 'cie1931') {
+      dataX.push(cm.cie_1931_x); dataY.push(cm.cie_1931_y);
+    } else if (mode === 'cie1960') {
+      dataX.push(cm.cie_1960_u); dataY.push(cm.cie_1960_v);
+    } else {
+      dataX.push(cm.cie_1976_u_prime); dataY.push(cm.cie_1976_v_prime);
+    }
+  });
+
+  if (mode === 'cie1931') {
+    locusX = locus.cie_1931.x; locusY = locus.cie_1931.y;
+    planckX = locus.planckian.cie_1931_x; planckY = locus.planckian.cie_1931_y;
+    xlabel = 'x'; ylabel = 'y'; title = 'CIE 1931 Chromaticity';
+  } else if (mode === 'cie1960') {
+    // Convert 1931 locus to 1960
+    locusX = locus.cie_1931.x.map((x, i) => { const d = -2*x + 12*locus.cie_1931.y[i] + 3; return d ? 4*x/d : 0; });
+    locusY = locus.cie_1931.y.map((y, i) => { const d = -2*locus.cie_1931.x[i] + 12*y + 3; return d ? 6*y/d : 0; });
+    planckX = locus.planckian.cie_1931_x.map((x, i) => { const d = -2*x + 12*locus.planckian.cie_1931_y[i] + 3; return d ? 4*x/d : 0; });
+    planckY = locus.planckian.cie_1931_y.map((y, i) => { const d = -2*locus.planckian.cie_1931_x[i] + 12*y + 3; return d ? 6*y/d : 0; });
+    xlabel = 'u'; ylabel = 'v'; title = 'CIE 1960 UCS';
+  } else {
+    locusX = locus.cie_1976.u_prime; locusY = locus.cie_1976.v_prime;
+    planckX = locus.planckian.cie_1976_u_prime; planckY = locus.planckian.cie_1976_v_prime;
+    xlabel = "u'"; ylabel = "v'"; title = 'CIE 1976 UCS';
+  }
+
+  const traces = [
+    { x: locusX, y: locusY, mode: 'lines', name: 'Spectral Locus',
+      line: { color: gridColor, width: 1.5 }, showlegend: false },
+    { x: planckX, y: planckY, mode: 'lines', name: 'Planckian Locus',
+      line: { color: dark ? '#666' : '#999', width: 1, dash: 'dash' }, showlegend: false },
+    { x: dataX, y: dataY, mode: 'markers+text', name: 'EL Spectra',
+      text: dataLabels, textposition: 'top center',
+      textfont: { size: 10, color: textColor },
+      marker: { size: 10, color: colors.slice(0, dataX.length), line: { width: 1, color: textColor } },
+    },
+  ];
+
+  const container = $('mid_panel');
+  const w = (container?.clientWidth || 500) - 32;
+
+  Plotly.react('chromaticityChart', traces, {
+    title: { text: title, font: { size: 14, color: textColor } },
+    xaxis: { title: xlabel, tickfont: { size: 11, color: textColor }, gridcolor: gridColor, linecolor: textColor, linewidth: 1, mirror: true },
+    yaxis: { title: ylabel, tickfont: { size: 11, color: textColor }, gridcolor: gridColor, linecolor: textColor, linewidth: 1, mirror: true, scaleanchor: 'x' },
+    paper_bgcolor: bgColor, plot_bgcolor: bgColor,
+    margin: { t: 40, r: 30, b: 50, l: 50 },
+    width: w, height: w * 0.85,
+    showlegend: false,
+  }, { responsive: true });
 }
 
 function toggleTableWrap(titleEl) {
