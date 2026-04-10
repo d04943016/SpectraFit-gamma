@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SpectraFit-γ</title>
-<script src="https://cdn.plot.ly/plotly-2.35.0.min.js"></script>
+<script src="https://cdn.plot.ly/plotly-2.35.0.min.js" integrity="sha384-TAqBiqItCr14J//ULLD26bSQ8Z6uPnlisSwkvWaqP8SCSiDkgR8jNknuAv8uxSOT" crossorigin="anonymous"></script>
 <style>
 /* ── Reset ─────────────────────────────────────────────────────────────────── */
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -1104,7 +1104,7 @@ function getSettings() {
 function renderSummaryBar(data) {
   const bar = $('summaryBar');
   bar.innerHTML = `
-    <span><strong>Emitters:</strong> ${data.number_of_emitters} (${data.emitter_names.join(', ')})</span>
+    <span><strong>Emitters:</strong> ${data.number_of_emitters} (${data.emitter_names.map(escHtml).join(', ')})</span>
     <span><strong>EL Spectra:</strong> ${data.number_of_el_spectra}</span>
     <span><strong>Wavelength:</strong> ${data.wavelength_range[0].toFixed(0)}\u2013${data.wavelength_range[1].toFixed(0)} nm</span>
   `;
@@ -1320,13 +1320,13 @@ function renderResultsTable(data) {
   html += '<div class="result-table-wrap" style="overflow-x:auto">';
   html += '<table class="result-table"><thead><tr>';
   html += '<th>Label</th>';
-  data.emitter_names.forEach(name => { html += `<th>\u03B3<sub>${name}</sub></th>`; });
-  data.emitter_names.forEach(name => { html += `<th>Coeff<sub>${name}</sub></th>`; });
+  data.emitter_names.forEach(name => { html += `<th>\u03B3<sub>${escHtml(name)}</sub></th>`; });
+  data.emitter_names.forEach(name => { html += `<th>Coeff<sub>${escHtml(name)}</sub></th>`; });
   html += '<th>MSE</th><th>R\u00B2</th></tr></thead><tbody>';
 
   data.per_spectrum_results.forEach(r => {
     html += '<tr>';
-    html += `<td>${r.label}</td>`;
+    html += `<td>${escHtml(r.label)}</td>`;
     r.exciton_partition_ratios.forEach(g => { html += `<td>${g.toFixed(4)}</td>`; });
     r.coefficients.forEach(c => { html += `<td>${c.toExponential(3)}</td>`; });
     html += `<td>${r.mean_square_error.toExponential(3)}</td>`;
@@ -1363,7 +1363,7 @@ function renderColorMetricsTable(data) {
   data.per_spectrum_results.forEach(r => {
     const cm = r.color_metrics || {};
     html += '<tr>';
-    html += `<td>${r.label}</td>`;
+    html += `<td>${escHtml(r.label)}</td>`;
     html += `<td>${(cm.cie_1931_x ?? 0).toFixed(4)}</td>`;
     html += `<td>${(cm.cie_1931_y ?? 0).toFixed(4)}</td>`;
     html += `<td>${(cm.cie_1960_u ?? 0).toFixed(4)}</td>`;
@@ -1589,7 +1589,7 @@ function buildOverviewTraceControls(data) {
       <input type="checkbox" id="ovVis${i}" checked onchange="onSettingChange()">
       <input type="color" id="ovColor${i}" value="${colors[i % colors.length]}" onchange="onSettingChange()">
       <select id="ovSym${i}" class="form-input" style="width:68px;padding:2px 4px;font-size:.72rem" onchange="onSettingChange()">${_symOpts(defaultSyms[i % defaultSyms.length])}</select>
-      <span class="trace-name">${r.label}</span>
+      <span class="trace-name">${escHtml(r.label)}</span>
     </div>`;
   });
   container.innerHTML = html;
@@ -1616,7 +1616,7 @@ function buildDetailTraceControls(data) {
         <option value="dashdot">DashDot</option>
       </select>
       <select id="dtSym${i}" class="form-input" style="width:68px;padding:2px 4px;font-size:.72rem" onchange="onSettingChange()">${_symOpts(defaultSyms[i % defaultSyms.length])}</select>
-      <span class="trace-name">${name}</span>
+      <span class="trace-name">${escHtml(name)}</span>
     </div>`;
   });
   container.innerHTML = html;

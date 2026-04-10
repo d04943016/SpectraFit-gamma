@@ -20,8 +20,10 @@ fi
 # Install dependencies if needed
 $PY -c "import flask" 2>/dev/null || $PY -m pip install -r requirements.txt
 
-# Kill any existing process on the port
-lsof -ti:$PORT 2>/dev/null | xargs kill -9 2>/dev/null
+# Kill any existing SpectraFit process on the port
+lsof -ti:$PORT 2>/dev/null | while read pid; do
+  ps -p "$pid" -o args= 2>/dev/null | grep -q "app.py" && kill "$pid" 2>/dev/null
+done
 
 echo "Starting SpectraFit-γ on http://localhost:$PORT"
 echo "Server will auto-shutdown when you close the browser tab."

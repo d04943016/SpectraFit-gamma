@@ -4,6 +4,7 @@
 import io
 import os
 import csv
+import re
 import uuid
 import time
 import shutil
@@ -11,6 +12,7 @@ import tempfile
 import threading
 import numpy as np
 from flask import Flask, render_template, request, jsonify, send_file
+from werkzeug.utils import secure_filename
 
 from engine.spectrum_io import (
     parse_spectrum_file,
@@ -33,11 +35,29 @@ _EXAMPLE_DIR = os.path.join(_BASE, 'example')
 UPLOAD_DIR = os.path.join(tempfile.gettempdir(), 'white_oled_exciton_uploads')
 
 app = Flask(__name__, template_folder=_TEMPLATE_DIR)
+app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16 MB upload limit
+
+ALLOWED_EXTENSIONS = {'.txt', '.csv', '.xlsx'}
+_UUID_PATTERN = re.compile(r'^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$')
 
 # ── Session management ────────────────────────────────────────────────────────
 SESSION_TIMEOUT = 24 * 3600
+MAX_SESSIONS = 100
+MAX_EMITTERS = 6
+MAX_EL_SPECTRA = 50
 DEFAULT_SESSION = '_default'
+_sessions_lock = threading.Lock()
 sessions = {}
+
+
+def _is_valid_session_id(session_id):
+    """Validate session ID is a UUID or the default."""
+    return session_id == DEFAULT_SESSION or bool(_UUID_PATTERN.match(session_id))
+
+
+def _is_allowed_file(filename):
+    """Check file extension is in the allowlist."""
+    return os.path.splitext(filename)[1].lower() in ALLOWED_EXTENSIONS
 
 
 def _new_session_state():
@@ -51,15 +71,17 @@ def _new_session_state():
 
 
 def get_session(session_id):
-    if session_id not in sessions:
-        sessions[session_id] = _new_session_state()
-    else:
-        sessions[session_id]['last_seen'] = time.time()
-    return sessions[session_id]
+    with _sessions_lock:
+        if session_id not in sessions:
+            sessions[session_id] = _new_session_state()
+        else:
+            sessions[session_id]['last_seen'] = time.time()
+        return sessions[session_id]
 
 
 def cleanup_session(session_id):
-    sessions.pop(session_id, None)
+    with _sessions_lock:
+        sessions.pop(session_id, None)
     session_upload_directory = os.path.join(UPLOAD_DIR, session_id)
     if os.path.exists(session_upload_directory):
         shutil.rmtree(session_upload_directory)
@@ -67,10 +89,11 @@ def cleanup_session(session_id):
 
 def cleanup_expired_sessions():
     now = time.time()
-    expired_session_ids = [
-        session_id for session_id, state in list(sessions.items())
-        if now - state['last_seen'] > SESSION_TIMEOUT
-    ]
+    with _sessions_lock:
+        expired_session_ids = [
+            session_id for session_id, state in list(sessions.items())
+            if now - state['last_seen'] > SESSION_TIMEOUT
+        ]
     for session_id in expired_session_ids:
         cleanup_session(session_id)
 
@@ -78,10 +101,12 @@ def cleanup_expired_sessions():
 def _get_session_id(request_object):
     if request_object.is_json and request_object.json:
         value = request_object.json.get('session_id')
-        if value:
+        if value and _is_valid_session_id(value):
             return value
     value = request_object.form.get('session_id') or request_object.args.get('session_id')
-    return value if value else DEFAULT_SESSION
+    if value and _is_valid_session_id(value):
+        return value
+    return DEFAULT_SESSION
 
 
 # Clean uploads on server start
@@ -99,6 +124,8 @@ def index():
 @app.route('/init_session', methods=['POST'])
 def init_session_route():
     cleanup_expired_sessions()
+    if len(sessions) >= MAX_SESSIONS:
+        return jsonify({'error': 'Too many active sessions. Try again later.'}), 429
     session_id = str(uuid.uuid4())
     get_session(session_id)
     return jsonify({'session_id': session_id})
@@ -107,7 +134,7 @@ def init_session_route():
 @app.route('/cleanup', methods=['POST'])
 def cleanup_route():
     session_id = request.form.get('session_id') or (request.json or {}).get('session_id')
-    if session_id:
+    if session_id and _is_valid_session_id(session_id):
         cleanup_session(session_id)
     return jsonify({'ok': True})
 
@@ -116,15 +143,24 @@ def cleanup_route():
 def upload_cavity_modified_spectrum():
     session_id = _get_session_id(request)
     session = get_session(session_id)
-    emitter_index = int(request.form.get('emitter_index', 0))
+    try:
+        emitter_index = int(request.form.get('emitter_index', 0))
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid emitter index.'}), 400
+    if emitter_index < 0 or emitter_index >= MAX_EMITTERS:
+        return jsonify({'error': f'Emitter index must be 0-{MAX_EMITTERS - 1}.'}), 400
 
     uploaded_file = request.files.get('file')
     if not uploaded_file or not uploaded_file.filename:
         return jsonify({'error': 'No file provided.'}), 400
 
+    safe_name = secure_filename(uploaded_file.filename)
+    if not safe_name or not _is_allowed_file(safe_name):
+        return jsonify({'error': 'Invalid file type. Allowed: .txt, .csv, .xlsx'}), 400
+
     upload_directory = os.path.join(UPLOAD_DIR, session_id, 'cavity_modified')
     os.makedirs(upload_directory, exist_ok=True)
-    filepath = os.path.join(upload_directory, uploaded_file.filename)
+    filepath = os.path.join(upload_directory, safe_name)
     uploaded_file.save(filepath)
 
     try:
@@ -164,21 +200,27 @@ def upload_el_spectrum():
     errors = []
 
     existing_indices = list(session['el_spectra'].keys())
+    if len(existing_indices) >= MAX_EL_SPECTRA:
+        return jsonify({'error': f'Maximum {MAX_EL_SPECTRA} EL spectra allowed.'}), 400
     next_index = max(existing_indices) + 1 if existing_indices else 0
 
     for uploaded_file in files:
         if not uploaded_file.filename:
             continue
-        filepath = os.path.join(upload_directory, uploaded_file.filename)
+        safe_name = secure_filename(uploaded_file.filename)
+        if not safe_name or not _is_allowed_file(safe_name):
+            errors.append(f'{uploaded_file.filename}: Invalid file type. Allowed: .txt, .csv, .xlsx')
+            continue
+        filepath = os.path.join(upload_directory, safe_name)
         uploaded_file.save(filepath)
 
         try:
             wavelength, intensity = parse_spectrum_file(filepath)
         except ValueError as error:
-            errors.append(f'{uploaded_file.filename}: {str(error)}')
+            errors.append(f'{safe_name}: {str(error)}')
             continue
 
-        label = os.path.splitext(uploaded_file.filename)[0]
+        label = os.path.splitext(safe_name)[0]
         session['el_spectra'][next_index] = {
             'filename': uploaded_file.filename,
             'label': label,
@@ -206,8 +248,11 @@ def upload_el_spectrum():
 def remove_el_spectrum():
     session_id = _get_session_id(request)
     session = get_session(session_id)
-    data = request.get_json()
-    spectrum_index = int(data.get('index', -1))
+    data = request.get_json() or {}
+    try:
+        spectrum_index = int(data.get('index', -1))
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid index.'}), 400
 
     if spectrum_index in session['el_spectra']:
         del session['el_spectra'][spectrum_index]
@@ -220,8 +265,11 @@ def remove_el_spectrum():
 def remove_cavity_modified_spectrum():
     session_id = _get_session_id(request)
     session = get_session(session_id)
-    data = request.get_json()
-    emitter_index = int(data.get('emitter_index', -1))
+    data = request.get_json() or {}
+    try:
+        emitter_index = int(data.get('emitter_index', -1))
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid emitter index.'}), 400
 
     if emitter_index in session['cavity_modified_spectra']:
         del session['cavity_modified_spectra'][emitter_index]
@@ -234,9 +282,12 @@ def remove_cavity_modified_spectrum():
 def update_el_label():
     session_id = _get_session_id(request)
     session = get_session(session_id)
-    data = request.get_json()
-    spectrum_index = int(data.get('index', -1))
-    new_label = data.get('label', '')
+    data = request.get_json() or {}
+    try:
+        spectrum_index = int(data.get('index', -1))
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid index.'}), 400
+    new_label = str(data.get('label', ''))[:200]  # limit label length
 
     if spectrum_index in session['el_spectra']:
         session['el_spectra'][spectrum_index]['label'] = new_label
