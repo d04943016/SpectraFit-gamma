@@ -1242,7 +1242,7 @@ function renderDetailChart(data, selectedIndex, cfg) {
       zeroline: true, zerolinecolor: gridColor, mirror: true,
       anchor: 'x2', domain: [0, 0.22],
     },
-    legend: { font: { size: cfg.legendFont, color: textColor, weight: fw }, orientation: 'h', x: 0.5, xanchor: 'center', y: 0.28, yanchor: 'top' },
+    legend: { font: { size: cfg.legendFont, color: textColor, weight: fw }, x: 1.02, y: 1, xanchor: 'left', yanchor: 'top' },
     annotations: [{
       x: 0.02, y: 0.97, xref: 'paper', yref: 'paper',
       text: gammaLines.join('<br>'), showarrow: false,
@@ -1250,7 +1250,7 @@ function renderDetailChart(data, selectedIndex, cfg) {
       bgcolor: bgColor, bordercolor: gridColor, borderwidth: 1, borderpad: 4, align: 'left',
     }],
     paper_bgcolor: bgColor, plot_bgcolor: bgColor,
-    margin: { t: 40, r: 30, b: 60, l: 70 },
+    margin: { t: 40, r: 160, b: 60, l: 70 },
     width: w, height: h,
   };
 
