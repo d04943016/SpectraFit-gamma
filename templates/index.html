@@ -1378,6 +1378,18 @@ function renderColorMetricsTable(data) {
   wrap.innerHTML = html;
 }
 
+function _xyToHex(x, y) {
+  const z = 1 - x - y, Y = 1, X = (Y / y) * x, Z = (Y / y) * z;
+  let r = 3.2406*X - 1.5372*Y - 0.4986*Z;
+  let g = -0.9689*X + 1.8758*Y + 0.0415*Z;
+  let b = 0.0557*X - 0.2040*Y + 1.0570*Z;
+  const m = Math.max(r, g, b, 1); r /= m; g /= m; b /= m;
+  r = Math.max(0, r); g = Math.max(0, g); b = Math.max(0, b);
+  const gam = c => c <= 0.0031308 ? 12.92*c : 1.055*Math.pow(c, 1/2.4) - 0.055;
+  const hex = c => Math.round(gam(c)*255).toString(16).padStart(2,'0');
+  return '#' + hex(r) + hex(g) + hex(b);
+}
+
 let _chromaticityImageCache = {};
 
 async function renderChromaticityDiagram() {
@@ -1444,7 +1456,12 @@ async function renderChromaticityDiagram() {
     { x: dataX, y: dataY, mode: 'markers+text', name: 'EL Spectra',
       text: dataLabels, textposition: 'top center',
       textfont: { size: 11, color: textColor },
-      marker: { size: 12, color: '#ffffff', line: { width: 2, color: '#111111' },
+      marker: { size: 12,
+                color: data.per_spectrum_results.map(r => {
+                  const cm = r.color_metrics || {};
+                  return _xyToHex(cm.cie_1931_x || 0.33, cm.cie_1931_y || 0.33);
+                }),
+                line: { width: 2, color: '#111111' },
                 symbol: 'circle' },
     },
   ];
