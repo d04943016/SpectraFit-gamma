@@ -624,16 +624,20 @@ def get_cie_1931_spectral_locus():
     """Return (x_locus, y_locus) arrays for the spectral locus boundary.
 
     The spectral locus is computed from the CIE 1931 color matching functions.
-    Returns the monochromatic locus from 380nm to 780nm.
+    Filters to wavelengths 390-700nm where CMF values are reliable.
 
     Returns:
         Tuple of (x_locus, y_locus) numpy arrays.
     """
-    total = CMF_X_BAR + CMF_Y_BAR + CMF_Z_BAR
-    # Avoid division by zero for wavelengths with negligible response
-    safe_total = np.where(total > 1e-10, total, 1.0)
-    x_locus = np.where(total > 1e-10, CMF_X_BAR / safe_total, 0.0)
-    y_locus = np.where(total > 1e-10, CMF_Y_BAR / safe_total, 0.0)
+    # Use only wavelengths where CMF response is significant (390-700nm)
+    mask = (CMF_WAVELENGTH >= 390) & (CMF_WAVELENGTH <= 700)
+    cmf_x = CMF_X_BAR[mask]
+    cmf_y = CMF_Y_BAR[mask]
+    cmf_z = CMF_Z_BAR[mask]
+    total = cmf_x + cmf_y + cmf_z
+    total = np.where(total > 0, total, 1.0)
+    x_locus = cmf_x / total
+    y_locus = cmf_y / total
     return x_locus, y_locus
 
 
@@ -669,18 +673,21 @@ def get_planckian_locus(temperature_min=1000, temperature_max=25000, num_points=
 def get_cie_1976_spectral_locus():
     """Return (u_prime_locus, v_prime_locus) arrays for CIE 1976.
 
+    Filters to wavelengths 390-700nm where CMF values are reliable.
+
     Returns:
         Tuple of (u_prime_locus, v_prime_locus) numpy arrays.
     """
-    total = CMF_X_BAR + CMF_Y_BAR + CMF_Z_BAR
-    valid_mask = total > 1e-10
+    mask = (CMF_WAVELENGTH >= 390) & (CMF_WAVELENGTH <= 700)
+    cmf_x = CMF_X_BAR[mask]
+    cmf_y = CMF_Y_BAR[mask]
+    cmf_z = CMF_Z_BAR[mask]
 
-    denominator = np.where(valid_mask,
-                           CMF_X_BAR + 15.0 * CMF_Y_BAR + 3.0 * CMF_Z_BAR,
-                           1.0)
+    denominator = cmf_x + 15.0 * cmf_y + 3.0 * cmf_z
+    denominator = np.where(denominator > 0, denominator, 1.0)
 
-    u_prime_locus = np.where(valid_mask, 4.0 * CMF_X_BAR / denominator, 0.0)
-    v_prime_locus = np.where(valid_mask, 9.0 * CMF_Y_BAR / denominator, 0.0)
+    u_prime_locus = 4.0 * cmf_x / denominator
+    v_prime_locus = 9.0 * cmf_y / denominator
 
     return u_prime_locus, v_prime_locus
 

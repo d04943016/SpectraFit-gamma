@@ -303,8 +303,8 @@ class TestColorScience(unittest.TestCase):
         result = calculate_color_metrics(wavelength, intensity)
         spectral_locus_x, spectral_locus_y = get_cie_1931_spectral_locus()
 
-        # The 550nm point on the spectral locus (index 34 in 5nm grid)
-        index_550 = 34  # (550 - 380) / 5
+        # 550nm is at index 32 in the filtered locus (390-700nm, 5nm steps): (550-390)/5 = 32
+        index_550 = 32
         self.assertAlmostEqual(result['cie_1931_x'], spectral_locus_x[index_550], places=1)
         self.assertAlmostEqual(result['cie_1931_y'], spectral_locus_y[index_550], places=1)
 
@@ -360,11 +360,10 @@ class TestColorScience(unittest.TestCase):
                                      f"{key} should be a Python float, got {type(value)}")
 
     def test_spectral_locus_length(self):
-        """Spectral locus should have the same length as CMF wavelength array."""
-        from engine.color_science import CMF_WAVELENGTH
+        """Spectral locus should have points for 390-700nm range (63 points at 5nm)."""
         x_locus, y_locus = get_cie_1931_spectral_locus()
-        self.assertEqual(len(x_locus), len(CMF_WAVELENGTH))
-        self.assertEqual(len(y_locus), len(CMF_WAVELENGTH))
+        self.assertEqual(len(x_locus), 63)  # (700-390)/5 + 1
+        self.assertEqual(len(y_locus), 63)
 
     def test_planckian_locus_shape(self):
         """Planckian locus should return arrays of requested length."""
@@ -378,9 +377,8 @@ class TestColorScience(unittest.TestCase):
     def test_cie_1976_spectral_locus(self):
         """CIE 1976 spectral locus should return valid arrays."""
         u_prime_locus, v_prime_locus = get_cie_1976_spectral_locus()
-        from engine.color_science import CMF_WAVELENGTH
-        self.assertEqual(len(u_prime_locus), len(CMF_WAVELENGTH))
-        self.assertEqual(len(v_prime_locus), len(CMF_WAVELENGTH))
+        self.assertEqual(len(u_prime_locus), 63)  # 390-700nm at 5nm
+        self.assertEqual(len(v_prime_locus), 63)
 
     def test_cri_for_blackbody(self):
         """A blackbody radiator should have CRI = 100 (or very close)."""
