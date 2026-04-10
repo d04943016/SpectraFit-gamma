@@ -6,6 +6,12 @@ import numpy as np
 from engine.spectrum_io import parse_spectrum_file
 from engine.spectrum_io import align_spectra_to_common_wavelength, normalize_spectrum_area
 from engine.spectrum_fitter import fit_el_spectrum, fit_multiple_el_spectra
+from engine.color_science import (
+    calculate_color_metrics,
+    get_cie_1931_spectral_locus,
+    get_planckian_locus,
+    get_cie_1976_spectral_locus,
+)
 
 
 class TestParseSpectrumTxt(unittest.TestCase):
@@ -269,6 +275,122 @@ class TestFitMultipleElSpectra(unittest.TestCase):
         std_gamma = results['summary']['std_exciton_partition_ratios']
         self.assertAlmostEqual(mean_gamma[0], 0.55, places=3)
         self.assertAlmostEqual(std_gamma[0], 0.0, places=3)
+
+
+class TestColorScience(unittest.TestCase):
+    """Test color science calculations: CIE coordinates, CCT, CRI."""
+
+    def _make_d65_spectrum(self):
+        """Create an approximate D65 illuminant spectrum."""
+        from engine.color_science import _daylight_illuminant_spectrum, CMF_WAVELENGTH
+        wavelength = CMF_WAVELENGTH.copy()
+        intensity = _daylight_illuminant_spectrum(wavelength, 6504.0)
+        return wavelength, intensity
+
+    def test_d65_illuminant_coordinates(self):
+        """D65 should have xy approximately (0.3127, 0.3290)."""
+        wavelength, intensity = self._make_d65_spectrum()
+        result = calculate_color_metrics(wavelength, intensity)
+        self.assertAlmostEqual(result['cie_1931_x'], 0.3127, places=2)
+        self.assertAlmostEqual(result['cie_1931_y'], 0.3290, places=2)
+
+    def test_monochromatic_on_spectral_locus(self):
+        """A monochromatic source should lie on the spectral locus."""
+        # Create a narrow Gaussian centered at 550nm (green)
+        wavelength = np.arange(380, 781, 1.0)
+        intensity = np.exp(-0.5 * ((wavelength - 550.0) / 2.0) ** 2)
+
+        result = calculate_color_metrics(wavelength, intensity)
+        spectral_locus_x, spectral_locus_y = get_cie_1931_spectral_locus()
+
+        # The 550nm point on the spectral locus (index 34 in 5nm grid)
+        index_550 = 34  # (550 - 380) / 5
+        self.assertAlmostEqual(result['cie_1931_x'], spectral_locus_x[index_550], places=1)
+        self.assertAlmostEqual(result['cie_1931_y'], spectral_locus_y[index_550], places=1)
+
+    def test_cct_reasonable_range(self):
+        """CCT for a warm white should be 2700-6500K."""
+        from engine.color_science import _planckian_spectrum, CMF_WAVELENGTH
+        # Create a 3000K blackbody spectrum
+        wavelength = CMF_WAVELENGTH.copy()
+        intensity = _planckian_spectrum(wavelength, 3000.0)
+
+        result = calculate_color_metrics(wavelength, intensity)
+        self.assertGreater(result['correlated_color_temperature'], 2700)
+        self.assertLess(result['correlated_color_temperature'], 3500)
+
+    def test_cct_for_cool_white(self):
+        """CCT for a 6500K blackbody should be close to 6500K."""
+        from engine.color_science import _planckian_spectrum, CMF_WAVELENGTH
+        wavelength = CMF_WAVELENGTH.copy()
+        intensity = _planckian_spectrum(wavelength, 6500.0)
+
+        result = calculate_color_metrics(wavelength, intensity)
+        self.assertGreater(result['correlated_color_temperature'], 6000)
+        self.assertLess(result['correlated_color_temperature'], 7000)
+
+    def test_chromaticity_coordinates_sum_constraint(self):
+        """CIE 1931 x + y should be less than 1 for any visible spectrum."""
+        wavelength = np.arange(380, 781, 1.0)
+        intensity = np.ones_like(wavelength)
+
+        result = calculate_color_metrics(wavelength, intensity)
+        self.assertLess(result['cie_1931_x'] + result['cie_1931_y'], 1.0)
+        self.assertGreater(result['cie_1931_x'], 0.0)
+        self.assertGreater(result['cie_1931_y'], 0.0)
+
+    def test_cie_1976_relationship_to_1960(self):
+        """CIE 1976 u' should equal CIE 1960 u, and v' = 1.5 * v."""
+        wavelength = np.arange(380, 781, 1.0)
+        intensity = np.exp(-0.5 * ((wavelength - 500.0) / 50.0) ** 2)
+
+        result = calculate_color_metrics(wavelength, intensity)
+        self.assertAlmostEqual(result['cie_1976_u_prime'], result['cie_1960_u'], places=10)
+        self.assertAlmostEqual(result['cie_1976_v_prime'], 1.5 * result['cie_1960_v'], places=10)
+
+    def test_all_return_values_are_python_floats(self):
+        """All returned values should be plain Python floats for JSON serialization."""
+        wavelength = np.arange(380, 781, 1.0)
+        intensity = np.ones_like(wavelength)
+
+        result = calculate_color_metrics(wavelength, intensity)
+        for key, value in result.items():
+            if value is not None:
+                self.assertIsInstance(value, float,
+                                     f"{key} should be a Python float, got {type(value)}")
+
+    def test_spectral_locus_length(self):
+        """Spectral locus should have the same length as CMF wavelength array."""
+        from engine.color_science import CMF_WAVELENGTH
+        x_locus, y_locus = get_cie_1931_spectral_locus()
+        self.assertEqual(len(x_locus), len(CMF_WAVELENGTH))
+        self.assertEqual(len(y_locus), len(CMF_WAVELENGTH))
+
+    def test_planckian_locus_shape(self):
+        """Planckian locus should return arrays of requested length."""
+        x_locus, y_locus, temperatures = get_planckian_locus(
+            temperature_min=2000, temperature_max=10000, num_points=50
+        )
+        self.assertEqual(len(x_locus), 50)
+        self.assertEqual(len(y_locus), 50)
+        self.assertEqual(len(temperatures), 50)
+
+    def test_cie_1976_spectral_locus(self):
+        """CIE 1976 spectral locus should return valid arrays."""
+        u_prime_locus, v_prime_locus = get_cie_1976_spectral_locus()
+        from engine.color_science import CMF_WAVELENGTH
+        self.assertEqual(len(u_prime_locus), len(CMF_WAVELENGTH))
+        self.assertEqual(len(v_prime_locus), len(CMF_WAVELENGTH))
+
+    def test_cri_for_blackbody(self):
+        """A blackbody radiator should have CRI = 100 (or very close)."""
+        from engine.color_science import _planckian_spectrum, CMF_WAVELENGTH
+        wavelength = CMF_WAVELENGTH.copy()
+        intensity = _planckian_spectrum(wavelength, 3000.0)
+
+        result = calculate_color_metrics(wavelength, intensity)
+        if result['color_rendering_index'] is not None:
+            self.assertGreater(result['color_rendering_index'], 95)
 
 
 if __name__ == '__main__':
