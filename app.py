@@ -471,7 +471,7 @@ def chromaticity_image():
 
     if color_space not in _chromaticity_image_cache:
         _chromaticity_image_cache[color_space] = generate_chromaticity_image(
-            color_space=color_space, resolution=200
+            color_space=color_space, resolution=400
         )
 
     return jsonify(_chromaticity_image_cache[color_space])

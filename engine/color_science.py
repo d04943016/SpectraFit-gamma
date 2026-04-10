@@ -721,96 +721,91 @@ def generate_chromaticity_image(color_space='cie1931', resolution=256):
     elif color_space == 'cie1976':
         locus_x, locus_y = get_cie_1976_spectral_locus()
     else:
-        # CIE 1960: convert from 1931
         lx, ly = get_cie_1931_spectral_locus()
         denom = -2.0 * lx + 12.0 * ly + 3.0
         denom = np.where(np.abs(denom) > 1e-10, denom, 1.0)
         locus_x = 4.0 * lx / denom
         locus_y = 6.0 * ly / denom
 
-    # Close the polygon
+    # Close the polygon (line of purples)
     polygon_x = np.append(locus_x, locus_x[0])
     polygon_y = np.append(locus_y, locus_y[0])
 
-    # Create image array (RGBA)
+    # Create coordinate grids (vectorized)
+    col_indices = np.arange(width)
+    row_indices = np.arange(height)
+    grid_coord_x = x_range[0] + (col_indices / max(width - 1, 1)) * (x_range[1] - x_range[0])
+    grid_coord_y = y_range[1] - (row_indices / max(height - 1, 1)) * (y_range[1] - y_range[0])
+    mesh_x, mesh_y = np.meshgrid(grid_coord_x, grid_coord_y)
+
+    # Vectorized point-in-polygon (ray casting)
+    inside_mask = np.zeros((height, width), dtype=bool)
+    n_vertices = len(polygon_x)
+    for k in range(n_vertices - 1):
+        x1, y1 = polygon_x[k], polygon_y[k]
+        x2, y2 = polygon_x[k + 1], polygon_y[k + 1]
+        cond = (y1 > mesh_y) != (y2 > mesh_y)
+        if not np.any(cond):
+            continue
+        dy = y2 - y1
+        if abs(dy) < 1e-15:
+            continue
+        x_intersect = (x2 - x1) * (mesh_y - y1) / dy + x1
+        inside_mask ^= (cond & (mesh_x < x_intersect))
+
+    # Convert coordinates to CIE 1931 xy
+    if color_space == 'cie1931':
+        cx = mesh_x
+        cy = mesh_y
+    elif color_space == 'cie1960':
+        denom_inv = 2.0 * mesh_x - 8.0 * mesh_y + 4.0
+        valid = np.abs(denom_inv) > 1e-10
+        denom_safe = np.where(valid, denom_inv, 1.0)
+        cx = np.where(valid, 3.0 * mesh_x / denom_safe, 0.0)
+        cy = np.where(valid, 2.0 * mesh_y / denom_safe, 0.0)
+        inside_mask &= valid
+    else:
+        denom_inv = 6.0 * mesh_x - 16.0 * mesh_y + 12.0
+        valid = np.abs(denom_inv) > 1e-10
+        denom_safe = np.where(valid, denom_inv, 1.0)
+        cx = np.where(valid, 9.0 * mesh_x / denom_safe, 0.0)
+        cy = np.where(valid, 4.0 * mesh_y / denom_safe, 0.0)
+        inside_mask &= valid
+
+    inside_mask &= (cy > 1e-10)
+
+    # xy to XYZ (Y=1)
+    cy_safe = np.where(cy > 1e-10, cy, 1.0)
+    cz = 1.0 - cx - cy
+    X_vals = cx / cy_safe
+    Z_vals = cz / cy_safe
+
+    # XYZ to linear sRGB (vectorized)
+    r_linear = 3.2406 * X_vals - 1.5372 + (-0.4986) * Z_vals
+    g_linear = -0.9689 * X_vals + 1.8758 + 0.0415 * Z_vals
+    b_linear = 0.0557 * X_vals - 0.2040 + 1.0570 * Z_vals
+
+    # Normalize per pixel so max channel = 1
+    rgb_stack = np.stack([r_linear, g_linear, b_linear], axis=-1)
+    max_channel = np.max(rgb_stack, axis=-1, keepdims=True)
+    max_channel = np.where(max_channel > 1e-10, max_channel, 1.0)
+    rgb_stack = rgb_stack / max_channel
+    rgb_stack = np.clip(rgb_stack, 0.0, 1.0)
+
+    # sRGB gamma correction
+    rgb_gamma = np.where(
+        rgb_stack <= 0.0031308,
+        12.92 * rgb_stack,
+        1.055 * np.power(np.clip(rgb_stack, 1e-10, 1.0), 1.0 / 2.4) - 0.055
+    )
+    rgb_gamma = np.clip(rgb_gamma, 0.0, 1.0)
+
+    # Build RGBA image
     image = np.zeros((height, width, 4), dtype=np.uint8)
-
-    # XYZ to sRGB matrix
-    xyz_to_rgb = np.array([
-        [ 3.2406, -1.5372, -0.4986],
-        [-0.9689,  1.8758,  0.0415],
-        [ 0.0557, -0.2040,  1.0570],
-    ])
-
-    for row in range(height):
-        # y coordinate (top = y_max, bottom = y_min)
-        coord_y = y_range[1] - (row / (height - 1)) * (y_range[1] - y_range[0])
-        for col in range(width):
-            coord_x = x_range[0] + (col / (width - 1)) * (x_range[1] - x_range[0])
-
-            # Point-in-polygon test (ray casting)
-            inside = False
-            n = len(polygon_x)
-            j = n - 1
-            for k in range(n):
-                if ((polygon_y[k] > coord_y) != (polygon_y[j] > coord_y)) and \
-                   (coord_x < (polygon_x[j] - polygon_x[k]) * (coord_y - polygon_y[k]) /
-                    (polygon_y[j] - polygon_y[k]) + polygon_x[k]):
-                    inside = not inside
-                j = k
-
-            if not inside:
-                continue
-
-            # Convert coordinate to CIE 1931 xy for color computation
-            if color_space == 'cie1931':
-                cx, cy = coord_x, coord_y
-            elif color_space == 'cie1960':
-                # uv to xy: x = 3u/(2u - 8v + 4), y = 2v/(2u - 8v + 4)
-                denom_inv = 2.0 * coord_x - 8.0 * coord_y + 4.0
-                if abs(denom_inv) < 1e-10:
-                    continue
-                cx = 3.0 * coord_x / denom_inv
-                cy = 2.0 * coord_y / denom_inv
-            else:
-                # u'v' to xy: x = 9u'/(6u' - 16v' + 12), y = 4v'/(6u' - 16v' + 12)
-                denom_inv = 6.0 * coord_x - 16.0 * coord_y + 12.0
-                if abs(denom_inv) < 1e-10:
-                    continue
-                cx = 9.0 * coord_x / denom_inv
-                cy = 4.0 * coord_y / denom_inv
-
-            if cy <= 0:
-                continue
-
-            # xy to XYZ (Y=1)
-            cz = 1.0 - cx - cy
-            X = cx / cy
-            Y = 1.0
-            Z = cz / cy
-
-            # XYZ to linear sRGB
-            rgb_linear = xyz_to_rgb @ np.array([X, Y, Z])
-
-            # Normalize so max = 1
-            max_val = max(rgb_linear.max(), 1e-10)
-            rgb_linear = rgb_linear / max_val
-
-            # Clamp negatives
-            rgb_linear = np.clip(rgb_linear, 0, 1)
-
-            # sRGB gamma correction
-            rgb_gamma = np.where(
-                rgb_linear <= 0.0031308,
-                12.92 * rgb_linear,
-                1.055 * np.power(rgb_linear, 1.0 / 2.4) - 0.055
-            )
-            rgb_gamma = np.clip(rgb_gamma, 0, 1)
-
-            image[row, col, 0] = int(rgb_gamma[0] * 255)
-            image[row, col, 1] = int(rgb_gamma[1] * 255)
-            image[row, col, 2] = int(rgb_gamma[2] * 255)
-            image[row, col, 3] = 255
+    image[..., 0] = (rgb_gamma[..., 0] * 255).astype(np.uint8)
+    image[..., 1] = (rgb_gamma[..., 1] * 255).astype(np.uint8)
+    image[..., 2] = (rgb_gamma[..., 2] * 255).astype(np.uint8)
+    image[..., 3] = np.where(inside_mask, 255, 0).astype(np.uint8)
 
     # Encode as PNG
     try:
