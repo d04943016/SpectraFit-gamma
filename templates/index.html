@@ -1548,7 +1548,24 @@ function switchMidTab(tabId, btn) {
       const idx = parseInt($('detailSelect').value) || 0;
       renderDetailChart(_lastFitData, idx, cfg);
     }
-    else if (tabId === 'tabChromaticityContent') renderChromaticityDiagram();
+    else if (tabId === 'tabChromaticityContent') {
+      const chart = $('chromaticityChart');
+      if (chart && chart.data && chart.data.length > 0) {
+        // Already rendered — just resize and reset axes
+        setTimeout(() => {
+          Plotly.Plots.resize(chart);
+          const imgData = _chromaticityImageCache[$('chromaticitySelect').value];
+          if (imgData) {
+            Plotly.relayout(chart, {
+              'xaxis.range': imgData.x_range,
+              'yaxis.range': imgData.y_range,
+            });
+          }
+        }, 100);
+      } else {
+        renderChromaticityDiagram();
+      }
+    }
   }
 }
 
