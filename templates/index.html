@@ -1473,8 +1473,8 @@ async function renderChromaticityDiagram() {
 
   Plotly.react('chromaticityChart', traces, {
     title: { text: title, font: { size: 14, color: textColor } },
-    xaxis: { title: xlabel, tickfont: { size: 11, color: textColor }, gridcolor: 'rgba(128,128,128,0.3)', linecolor: textColor, linewidth: 1, mirror: true, range: xr },
-    yaxis: { title: ylabel, tickfont: { size: 11, color: textColor }, gridcolor: 'rgba(128,128,128,0.3)', linecolor: textColor, linewidth: 1, mirror: true, scaleanchor: 'x', range: yr },
+    xaxis: { title: xlabel, tickfont: { size: 11, color: textColor }, gridcolor: 'rgba(128,128,128,0.3)', linecolor: textColor, linewidth: 1, mirror: true, range: xr, autorange: false, constrain: 'range' },
+    yaxis: { title: ylabel, tickfont: { size: 11, color: textColor }, gridcolor: 'rgba(128,128,128,0.3)', linecolor: textColor, linewidth: 1, mirror: true, scaleanchor: 'x', range: yr, autorange: false, constrain: 'range' },
     images: images,
     paper_bgcolor: bgColor, plot_bgcolor: 'rgba(0,0,0,0)',
     margin: { t: 40, r: 30, b: 50, l: 50 },
