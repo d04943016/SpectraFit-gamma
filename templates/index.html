@@ -1223,7 +1223,7 @@ function renderDetailChart(data, selectedIndex, cfg) {
     yaxis: {
       title: { text: 'Intensity (a.u.)', font: { size: cfg.axisLabelFont, color: textColor, weight: fw } },
       tickfont: { size: cfg.tickFont, color: textColor, weight: fw },
-      gridcolor: gridColor, linecolor: textColor, linewidth: cfg.frameWidth,
+      gridcolor: gridColor, linecolor: textColor, linewidth: cfg.frameWidth, mirror: true,
       range: [cfg.dtYMin, cfg.dtYMax],
       anchor: 'x', domain: [0.32, 1],
     },
@@ -1239,7 +1239,7 @@ function renderDetailChart(data, selectedIndex, cfg) {
       title: { text: 'Residual', font: { size: cfg.axisLabelFont * 0.85, color: textColor, weight: fw } },
       tickfont: { size: cfg.tickFont * 0.9, color: textColor, weight: fw },
       gridcolor: gridColor, linecolor: textColor, linewidth: cfg.frameWidth,
-      zeroline: true, zerolinecolor: gridColor,
+      zeroline: true, zerolinecolor: gridColor, mirror: true,
       anchor: 'x2', domain: [0, 0.22],
     },
     legend: { font: { size: cfg.legendFont, color: textColor, weight: fw } },
