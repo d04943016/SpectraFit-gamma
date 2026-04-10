@@ -304,7 +304,10 @@ def _compute_cct_mccamy(x, y):
     Returns:
         CCT in Kelvin as float.
     """
-    n = (x - 0.3320) / (0.1858 - y)
+    denominator = 0.1858 - y
+    if abs(denominator) < 1e-10:
+        return 6500.0  # fallback to neutral white
+    n = (x - 0.3320) / denominator
     cct = 449.0 * n**3 + 3525.0 * n**2 + 6823.3 * n + 5520.33
     return cct
 

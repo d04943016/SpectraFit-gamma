@@ -46,11 +46,15 @@ def fit_el_spectrum(experimental_el_spectrum, cavity_modified_spectra):
         )
 
     # Solve M @ coefficients = rhs (Eq. 8)
-    coefficients = np.linalg.solve(coefficient_matrix, right_hand_side)
+    try:
+        coefficients = np.linalg.solve(coefficient_matrix, right_hand_side)
+    except np.linalg.LinAlgError:
+        # Singular matrix — spectra are linearly dependent or zero
+        coefficients = np.zeros(number_of_emitters)
 
     # Compute exciton partition ratios (Eq. 9)
     coefficient_sum = np.sum(coefficients)
-    if coefficient_sum == 0:
+    if abs(coefficient_sum) < 1e-30:
         exciton_partition_ratios = np.zeros(number_of_emitters)
     else:
         exciton_partition_ratios = coefficients / coefficient_sum
