@@ -17,6 +17,12 @@ from engine.spectrum_io import (
     normalize_spectrum_area,
 )
 from engine.spectrum_fitter import fit_multiple_el_spectra
+from engine.color_science import (
+    calculate_color_metrics,
+    get_cie_1931_spectral_locus,
+    get_planckian_locus,
+    get_cie_1976_spectral_locus,
+)
 
 # ── Flask app setup ───────────────────────────────────────────────────────────
 _BASE = os.path.dirname(os.path.abspath(__file__))
@@ -336,11 +342,26 @@ def fit():
         aligned_el_spectra, aligned_cavity_spectra, labels
     )
 
+    # Calculate color metrics for each EL spectrum
+    for i, el_spectrum in enumerate(aligned_el_spectra):
+        color_metrics = calculate_color_metrics(common_wavelength, np.array(el_spectrum))
+        fit_results['per_spectrum_results'][i]['color_metrics'] = color_metrics
+
     session['fit_results'] = fit_results
 
     emitter_names = session.get('emitter_names', [])
     if not emitter_names:
         emitter_names = [f'Emitter {i + 1}' for i in range(number_of_emitters)]
+
+    # Chromaticity diagram locus data
+    locus_1931_x, locus_1931_y = get_cie_1931_spectral_locus()
+    locus_1976_u, locus_1976_v = get_cie_1976_spectral_locus()
+    planckian_x, planckian_y, planckian_temperatures = get_planckian_locus()
+    # Convert Planckian locus to 1976 coordinates
+    planckian_u = [4 * x / (-2 * x + 12 * y + 3) if (-2 * x + 12 * y + 3) != 0 else 0
+                   for x, y in zip(planckian_x, planckian_y)]
+    planckian_v = [9 * y / (-2 * x + 12 * y + 3) if (-2 * x + 12 * y + 3) != 0 else 0
+                   for x, y in zip(planckian_x, planckian_y)]
 
     response = {
         'common_wavelength': common_wavelength.tolist(),
@@ -351,6 +372,15 @@ def fit():
         'cavity_modified_spectra': [s.tolist() for s in aligned_cavity_spectra],
         'per_spectrum_results': fit_results['per_spectrum_results'],
         'summary': fit_results['summary'],
+        'chromaticity_locus': {
+            'cie_1931': {'x': locus_1931_x.tolist(), 'y': locus_1931_y.tolist()},
+            'cie_1976': {'u_prime': locus_1976_u.tolist(), 'v_prime': locus_1976_v.tolist()},
+            'planckian': {
+                'cie_1931_x': planckian_x.tolist(), 'cie_1931_y': planckian_y.tolist(),
+                'cie_1976_u_prime': planckian_u, 'cie_1976_v_prime': planckian_v,
+                'temperatures': planckian_temperatures.tolist(),
+            },
+        },
     }
     if wavelength_warning:
         response['wavelength_warning'] = wavelength_warning
@@ -380,7 +410,9 @@ def download_results():
         header.append(f'gamma_{name}')
     for name in emitter_names:
         header.append(f'Coefficient_{name}')
-    header.extend(['MSE', 'R_squared'])
+    header.extend(['MSE', 'R_squared',
+                   'CIE1931_x', 'CIE1931_y', 'CIE1960_u', 'CIE1960_v',
+                   'CIE1976_u_prime', 'CIE1976_v_prime', 'CCT_K', 'CRI_Ra'])
     writer.writerow(header)
 
     for result in fit_results['per_spectrum_results']:
@@ -391,6 +423,16 @@ def download_results():
             row.append(f'{coefficient:.6e}')
         row.append(f'{result["mean_square_error"]:.6e}')
         row.append(f'{result["r_squared"]:.6f}')
+        cm = result.get('color_metrics', {})
+        row.append(f'{cm.get("cie_1931_x", 0):.4f}')
+        row.append(f'{cm.get("cie_1931_y", 0):.4f}')
+        row.append(f'{cm.get("cie_1960_u", 0):.4f}')
+        row.append(f'{cm.get("cie_1960_v", 0):.4f}')
+        row.append(f'{cm.get("cie_1976_u_prime", 0):.4f}')
+        row.append(f'{cm.get("cie_1976_v_prime", 0):.4f}')
+        row.append(f'{cm.get("correlated_color_temperature", 0):.0f}')
+        cri = cm.get('color_rendering_index')
+        row.append(f'{cri:.1f}' if cri is not None else 'N/A')
         writer.writerow(row)
 
     summary = fit_results['summary']
