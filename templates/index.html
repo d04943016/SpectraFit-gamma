@@ -1518,11 +1518,13 @@ function switchMidTab(tabId, btn) {
   const axesSection = $('accHdrAxes');
   const axesBody = $('accBodyAxes');
   const hasChart = (tabId === 'tabOverviewContent' || tabId === 'tabDetailContent');
-  // Show/hide entire Trace Styles and Axis Ranges accordion sections
-  if (traceSection) traceSection.style.display = hasChart ? '' : 'none';
-  if (traceBody) traceBody.style.display = hasChart ? '' : 'none';
-  if (axesSection) axesSection.style.display = hasChart ? '' : 'none';
-  if (axesBody) axesBody.style.display = hasChart ? '' : 'none';
+  // Show/hide all right panel chart-related accordion sections
+  ['accHdrLines','accBodyLines','accHdrFonts','accBodyFonts',
+   'accHdrAxes','accBodyAxes','accHdrExport','accBodyExport',
+   'accHdrTrace','accBodyTrace'].forEach(id => {
+    const el = $(id);
+    if (el) el.style.display = hasChart ? '' : 'none';
+  });
   if (tabId === 'tabOverviewContent') {
     if (ovTs) ovTs.style.display = '';
     if (dtTs) dtTs.style.display = 'none';
