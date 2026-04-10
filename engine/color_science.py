@@ -683,3 +683,169 @@ def get_cie_1976_spectral_locus():
     v_prime_locus = np.where(valid_mask, 9.0 * CMF_Y_BAR / denominator, 0.0)
 
     return u_prime_locus, v_prime_locus
+
+
+def generate_chromaticity_image(color_space='cie1931', resolution=256):
+    """Generate a chromaticity diagram background image as base64 PNG.
+
+    Args:
+        color_space: 'cie1931', 'cie1960', or 'cie1976'
+        resolution: image resolution (pixels per side)
+
+    Returns:
+        dict with 'image_base64' (base64 PNG string),
+        'x_range' [min, max], 'y_range' [min, max]
+    """
+    import io
+    import base64
+
+    if color_space == 'cie1931':
+        x_range = [0.0, 0.8]
+        y_range = [0.0, 0.9]
+    elif color_space == 'cie1960':
+        x_range = [0.0, 0.65]
+        y_range = [0.0, 0.45]
+    elif color_space == 'cie1976':
+        x_range = [0.0, 0.65]
+        y_range = [0.0, 0.65]
+    else:
+        x_range = [0.0, 0.8]
+        y_range = [0.0, 0.9]
+
+    width = resolution
+    height = resolution
+
+    # Build the spectral locus polygon for point-in-gamut test
+    if color_space == 'cie1931':
+        locus_x, locus_y = get_cie_1931_spectral_locus()
+    elif color_space == 'cie1976':
+        locus_x, locus_y = get_cie_1976_spectral_locus()
+    else:
+        # CIE 1960: convert from 1931
+        lx, ly = get_cie_1931_spectral_locus()
+        denom = -2.0 * lx + 12.0 * ly + 3.0
+        denom = np.where(np.abs(denom) > 1e-10, denom, 1.0)
+        locus_x = 4.0 * lx / denom
+        locus_y = 6.0 * ly / denom
+
+    # Close the polygon
+    polygon_x = np.append(locus_x, locus_x[0])
+    polygon_y = np.append(locus_y, locus_y[0])
+
+    # Create image array (RGBA)
+    image = np.zeros((height, width, 4), dtype=np.uint8)
+
+    # XYZ to sRGB matrix
+    xyz_to_rgb = np.array([
+        [ 3.2406, -1.5372, -0.4986],
+        [-0.9689,  1.8758,  0.0415],
+        [ 0.0557, -0.2040,  1.0570],
+    ])
+
+    for row in range(height):
+        # y coordinate (top = y_max, bottom = y_min)
+        coord_y = y_range[1] - (row / (height - 1)) * (y_range[1] - y_range[0])
+        for col in range(width):
+            coord_x = x_range[0] + (col / (width - 1)) * (x_range[1] - x_range[0])
+
+            # Point-in-polygon test (ray casting)
+            inside = False
+            n = len(polygon_x)
+            j = n - 1
+            for k in range(n):
+                if ((polygon_y[k] > coord_y) != (polygon_y[j] > coord_y)) and \
+                   (coord_x < (polygon_x[j] - polygon_x[k]) * (coord_y - polygon_y[k]) /
+                    (polygon_y[j] - polygon_y[k]) + polygon_x[k]):
+                    inside = not inside
+                j = k
+
+            if not inside:
+                continue
+
+            # Convert coordinate to CIE 1931 xy for color computation
+            if color_space == 'cie1931':
+                cx, cy = coord_x, coord_y
+            elif color_space == 'cie1960':
+                # uv to xy: x = 3u/(2u - 8v + 4), y = 2v/(2u - 8v + 4)
+                denom_inv = 2.0 * coord_x - 8.0 * coord_y + 4.0
+                if abs(denom_inv) < 1e-10:
+                    continue
+                cx = 3.0 * coord_x / denom_inv
+                cy = 2.0 * coord_y / denom_inv
+            else:
+                # u'v' to xy: x = 9u'/(6u' - 16v' + 12), y = 4v'/(6u' - 16v' + 12)
+                denom_inv = 6.0 * coord_x - 16.0 * coord_y + 12.0
+                if abs(denom_inv) < 1e-10:
+                    continue
+                cx = 9.0 * coord_x / denom_inv
+                cy = 4.0 * coord_y / denom_inv
+
+            if cy <= 0:
+                continue
+
+            # xy to XYZ (Y=1)
+            cz = 1.0 - cx - cy
+            X = cx / cy
+            Y = 1.0
+            Z = cz / cy
+
+            # XYZ to linear sRGB
+            rgb_linear = xyz_to_rgb @ np.array([X, Y, Z])
+
+            # Normalize so max = 1
+            max_val = max(rgb_linear.max(), 1e-10)
+            rgb_linear = rgb_linear / max_val
+
+            # Clamp negatives
+            rgb_linear = np.clip(rgb_linear, 0, 1)
+
+            # sRGB gamma correction
+            rgb_gamma = np.where(
+                rgb_linear <= 0.0031308,
+                12.92 * rgb_linear,
+                1.055 * np.power(rgb_linear, 1.0 / 2.4) - 0.055
+            )
+            rgb_gamma = np.clip(rgb_gamma, 0, 1)
+
+            image[row, col, 0] = int(rgb_gamma[0] * 255)
+            image[row, col, 1] = int(rgb_gamma[1] * 255)
+            image[row, col, 2] = int(rgb_gamma[2] * 255)
+            image[row, col, 3] = 255
+
+    # Encode as PNG
+    try:
+        from PIL import Image
+        img = Image.fromarray(image, 'RGBA')
+        buf = io.BytesIO()
+        img.save(buf, format='PNG')
+        image_base64 = base64.b64encode(buf.getvalue()).decode('ascii')
+    except ImportError:
+        # Fallback: use minimal PNG encoder
+        import struct
+        import zlib
+
+        def _write_png(pixels, w, h):
+            def _chunk(chunk_type, data):
+                c = chunk_type + data
+                return struct.pack('>I', len(data)) + c + struct.pack('>I', zlib.crc32(c) & 0xffffffff)
+
+            raw_data = b''
+            for y_row in range(h):
+                raw_data += b'\x00'  # filter none
+                for x_col in range(w):
+                    raw_data += bytes(pixels[y_row, x_col])
+
+            header = b'\x89PNG\r\n\x1a\n'
+            ihdr = _chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0))
+            idat = _chunk(b'IDAT', zlib.compress(raw_data))
+            iend = _chunk(b'IEND', b'')
+            return header + ihdr + idat + iend
+
+        png_bytes = _write_png(image, width, height)
+        image_base64 = base64.b64encode(png_bytes).decode('ascii')
+
+    return {
+        'image_base64': image_base64,
+        'x_range': x_range,
+        'y_range': y_range,
+    }

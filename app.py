@@ -22,6 +22,7 @@ from engine.color_science import (
     get_cie_1931_spectral_locus,
     get_planckian_locus,
     get_cie_1976_spectral_locus,
+    generate_chromaticity_image,
 )
 
 # ── Flask app setup ───────────────────────────────────────────────────────────
@@ -456,6 +457,24 @@ def download_results():
         as_attachment=True,
         download_name='fit_results.csv',
     )
+
+
+# Cache chromaticity images (expensive to generate)
+_chromaticity_image_cache = {}
+
+
+@app.route('/api/chromaticity_image', methods=['GET'])
+def chromaticity_image():
+    color_space = request.args.get('color_space', 'cie1931')
+    if color_space not in ('cie1931', 'cie1960', 'cie1976'):
+        return jsonify({'error': 'Invalid color space'}), 400
+
+    if color_space not in _chromaticity_image_cache:
+        _chromaticity_image_cache[color_space] = generate_chromaticity_image(
+            color_space=color_space, resolution=200
+        )
+
+    return jsonify(_chromaticity_image_cache[color_space])
 
 
 if __name__ == '__main__':
