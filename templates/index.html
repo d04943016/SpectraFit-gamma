@@ -451,18 +451,18 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
       <div class="acc-body" id="accBodyAxes">
         <div id="axisRangesOverview">
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
-            <input type="number" id="ovXMin" class="form-input" placeholder="X min" onchange="onSettingChange()">
-            <input type="number" id="ovXMax" class="form-input" placeholder="X max" onchange="onSettingChange()">
-            <input type="number" id="ovYMin" class="form-input" placeholder="Y min" onchange="onSettingChange()">
-            <input type="number" id="ovYMax" class="form-input" placeholder="Y max" onchange="onSettingChange()">
+            <input type="number" id="ovXMin" class="form-input" placeholder="X min" oninput="onSettingChange()" onchange="onSettingChange()">
+            <input type="number" id="ovXMax" class="form-input" placeholder="X max" oninput="onSettingChange()" onchange="onSettingChange()">
+            <input type="number" id="ovYMin" class="form-input" placeholder="Y min" oninput="onSettingChange()" onchange="onSettingChange()">
+            <input type="number" id="ovYMax" class="form-input" placeholder="Y max" oninput="onSettingChange()" onchange="onSettingChange()">
           </div>
         </div>
         <div id="axisRangesDetail" style="display:none">
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
-            <input type="number" id="dtXMin" class="form-input" placeholder="X min" onchange="onSettingChange()">
-            <input type="number" id="dtXMax" class="form-input" placeholder="X max" onchange="onSettingChange()">
-            <input type="number" id="dtYMin" class="form-input" placeholder="Y min" onchange="onSettingChange()">
-            <input type="number" id="dtYMax" class="form-input" placeholder="Y max" onchange="onSettingChange()">
+            <input type="number" id="dtXMin" class="form-input" placeholder="X min" oninput="onSettingChange()" onchange="onSettingChange()">
+            <input type="number" id="dtXMax" class="form-input" placeholder="X max" oninput="onSettingChange()" onchange="onSettingChange()">
+            <input type="number" id="dtYMin" class="form-input" placeholder="Y min" oninput="onSettingChange()" onchange="onSettingChange()">
+            <input type="number" id="dtYMax" class="form-input" placeholder="Y max" oninput="onSettingChange()" onchange="onSettingChange()">
           </div>
         </div>
         <div id="axisRangesNone" style="display:none">
@@ -1042,6 +1042,18 @@ function onSettingChange() {
   }
 }
 
+function _numOrNull(id) {
+  const el = $(id);
+  if (!el || el.value === '') return null;
+  const v = parseFloat(el.value);
+  return isNaN(v) ? null : v;
+}
+function _buildRange(min, max) {
+  // Only set range if at least one value is specified
+  if (min === null && max === null) return undefined;
+  return [min, max];
+}
+
 function getSettings() {
   return {
     lineWidth: parseFloat($('lineWidth')?.value) || 2.5,
@@ -1055,14 +1067,14 @@ function getSettings() {
     legendFont: parseInt($('legendFont')?.value) || 11,
     fontWeight: parseInt($('fontWeight')?.value) || 400,
     exportWidth: parseInt($('exportWidth')?.value) || 1600,
-    ovXMin: parseFloat($('ovXMin')?.value) || undefined,
-    ovXMax: parseFloat($('ovXMax')?.value) || undefined,
-    ovYMin: parseFloat($('ovYMin')?.value) || undefined,
-    ovYMax: parseFloat($('ovYMax')?.value) || undefined,
-    dtXMin: parseFloat($('dtXMin')?.value) || undefined,
-    dtXMax: parseFloat($('dtXMax')?.value) || undefined,
-    dtYMin: parseFloat($('dtYMin')?.value) || undefined,
-    dtYMax: parseFloat($('dtYMax')?.value) || undefined,
+    ovXMin: _numOrNull('ovXMin'),
+    ovXMax: _numOrNull('ovXMax'),
+    ovYMin: _numOrNull('ovYMin'),
+    ovYMax: _numOrNull('ovYMax'),
+    dtXMin: _numOrNull('dtXMin'),
+    dtXMax: _numOrNull('dtXMax'),
+    dtYMin: _numOrNull('dtYMin'),
+    dtYMax: _numOrNull('dtYMax'),
   };
 }
 
@@ -1127,7 +1139,7 @@ function renderOverviewChart(data, cfg) {
       linecolor: textColor,
       linewidth: cfg.frameWidth,
       mirror: true,
-      range: [cfg.ovXMin, cfg.ovXMax],
+      range: _buildRange(cfg.ovXMin, cfg.ovXMax),
     },
     yaxis: {
       title: { text: 'Intensity (a.u.)', font: { size: cfg.axisLabelFont, color: textColor, weight: fw } },
@@ -1136,7 +1148,7 @@ function renderOverviewChart(data, cfg) {
       linecolor: textColor,
       linewidth: cfg.frameWidth,
       mirror: true,
-      range: [cfg.ovYMin, cfg.ovYMax],
+      range: _buildRange(cfg.ovYMin, cfg.ovYMax),
     },
     legend: { font: { size: cfg.legendFont, color: textColor, weight: fw } },
     paper_bgcolor: bgColor,
@@ -1222,14 +1234,14 @@ function renderDetailChart(data, selectedIndex, cfg) {
       tickfont: { size: cfg.tickFont, color: textColor, weight: fw },
       showticklabels: false,
       gridcolor: gridColor, linecolor: textColor, linewidth: cfg.frameWidth,
-      mirror: true, range: [cfg.dtXMin, cfg.dtXMax],
+      mirror: true, range: _buildRange(cfg.dtXMin, cfg.dtXMax),
       anchor: 'y', domain: [0, 1],
     },
     yaxis: {
       title: { text: 'Intensity (a.u.)', font: { size: cfg.axisLabelFont, color: textColor, weight: fw } },
       tickfont: { size: cfg.tickFont, color: textColor, weight: fw },
       gridcolor: gridColor, linecolor: textColor, linewidth: cfg.frameWidth, mirror: true,
-      range: [cfg.dtYMin, cfg.dtYMax],
+      range: _buildRange(cfg.dtYMin, cfg.dtYMax),
       anchor: 'x', domain: [0.32, 1],
     },
     // Bottom subplot: residual (with x-axis title)
@@ -1237,7 +1249,7 @@ function renderDetailChart(data, selectedIndex, cfg) {
       title: { text: 'Wavelength (nm)', font: { size: cfg.axisLabelFont, color: textColor, weight: fw } },
       tickfont: { size: cfg.tickFont * 0.9, color: textColor, weight: fw },
       gridcolor: gridColor, linecolor: textColor, linewidth: cfg.frameWidth,
-      mirror: true, range: [cfg.dtXMin, cfg.dtXMax],
+      mirror: true, range: _buildRange(cfg.dtXMin, cfg.dtXMax),
       anchor: 'y2', domain: [0, 1],
     },
     yaxis2: {
