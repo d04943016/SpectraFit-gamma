@@ -1513,6 +1513,16 @@ function switchMidTab(tabId, btn) {
   const ovAx = $('axisRangesOverview');
   const dtAx = $('axisRangesDetail');
   const noAx = $('axisRangesNone');
+  const traceSection = $('accHdrTrace')?.parentElement ? $('accHdrTrace') : null;
+  const traceBody = $('accBodyTrace');
+  const axesSection = $('accHdrAxes');
+  const axesBody = $('accBodyAxes');
+  const hasChart = (tabId === 'tabOverviewContent' || tabId === 'tabDetailContent');
+  // Show/hide entire Trace Styles and Axis Ranges accordion sections
+  if (traceSection) traceSection.style.display = hasChart ? '' : 'none';
+  if (traceBody) traceBody.style.display = hasChart ? '' : 'none';
+  if (axesSection) axesSection.style.display = hasChart ? '' : 'none';
+  if (axesBody) axesBody.style.display = hasChart ? '' : 'none';
   if (tabId === 'tabOverviewContent') {
     if (ovTs) ovTs.style.display = '';
     if (dtTs) dtTs.style.display = 'none';
@@ -1525,12 +1535,6 @@ function switchMidTab(tabId, btn) {
     if (ovAx) ovAx.style.display = 'none';
     if (dtAx) dtAx.style.display = '';
     if (noAx) noAx.style.display = 'none';
-  } else {
-    if (ovTs) ovTs.style.display = 'none';
-    if (dtTs) dtTs.style.display = 'none';
-    if (ovAx) ovAx.style.display = 'none';
-    if (dtAx) dtAx.style.display = 'none';
-    if (noAx) noAx.style.display = '';
   }
   // Trigger resize for Plotly charts to render correctly when tab becomes visible
   setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
