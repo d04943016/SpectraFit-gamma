@@ -1351,10 +1351,29 @@ function renderResultsTable(data) {
   wrap.innerHTML = html;
 }
 
+function xyToSrgbHex(x, y) {
+  // CIE xy → XYZ (Y=1) → linear sRGB → gamma sRGB → hex
+  const z = 1 - x - y;
+  const Y = 1, X = (Y / y) * x, Z = (Y / y) * z;
+  // XYZ to linear sRGB (D65)
+  let r =  3.2406 * X - 1.5372 * Y - 0.4986 * Z;
+  let g = -0.9689 * X + 1.8758 * Y + 0.0415 * Z;
+  let b =  0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+  // Normalize to max=1 if any channel > 1
+  const m = Math.max(r, g, b, 1);
+  r /= m; g /= m; b /= m;
+  // Clamp negatives
+  r = Math.max(0, r); g = Math.max(0, g); b = Math.max(0, b);
+  // Gamma correction
+  const gamma = c => c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1/2.4) - 0.055;
+  const toHex = c => Math.round(gamma(c) * 255).toString(16).padStart(2, '0');
+  return '#' + toHex(r) + toHex(g) + toHex(b);
+}
+
 function renderColorMetricsTable(data) {
   const wrap = $('colorMetricsTableWrap');
   let html = '<table class="result-table"><thead><tr>';
-  html += '<th>Label</th><th>CIE1931 x</th><th>CIE1931 y</th>';
+  html += '<th>Label</th><th></th><th>CIE1931 x</th><th>CIE1931 y</th>';
   html += '<th>CIE1960 u</th><th>CIE1960 v</th>';
   html += "<th>CIE1976 u'</th><th>CIE1976 v'</th>";
   html += '<th>CCT (K)</th><th>CRI Ra</th>';
@@ -1362,10 +1381,13 @@ function renderColorMetricsTable(data) {
 
   data.per_spectrum_results.forEach(r => {
     const cm = r.color_metrics || {};
+    const cx = cm.cie_1931_x ?? 0.33, cy = cm.cie_1931_y ?? 0.33;
+    const hex = xyToSrgbHex(cx, cy);
     html += '<tr>';
     html += `<td>${r.label}</td>`;
-    html += `<td>${(cm.cie_1931_x ?? 0).toFixed(4)}</td>`;
-    html += `<td>${(cm.cie_1931_y ?? 0).toFixed(4)}</td>`;
+    html += `<td style="text-align:center"><span style="display:inline-block;width:16px;height:16px;border-radius:3px;background:${hex};border:1px solid var(--border);vertical-align:middle"></span></td>`;
+    html += `<td>${cx.toFixed(4)}</td>`;
+    html += `<td>${cy.toFixed(4)}</td>`;
     html += `<td>${(cm.cie_1960_u ?? 0).toFixed(4)}</td>`;
     html += `<td>${(cm.cie_1960_v ?? 0).toFixed(4)}</td>`;
     html += `<td>${(cm.cie_1976_u_prime ?? 0).toFixed(4)}</td>`;
