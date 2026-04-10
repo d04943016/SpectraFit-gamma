@@ -4,4 +4,7 @@ __pycache__/
 .DS_Store
 *.egg-info/
 .superpowers/
+.claude/
+.pytest_cache/
 ref/
+docs/superpowers/
