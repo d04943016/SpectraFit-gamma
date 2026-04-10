@@ -8,6 +8,7 @@ import uuid
 import time
 import shutil
 import tempfile
+import threading
 import numpy as np
 from flask import Flask, render_template, request, jsonify, send_file
 
@@ -477,6 +478,35 @@ def chromaticity_image():
     return jsonify(_chromaticity_image_cache[color_space])
 
 
+# ── Heartbeat: auto-shutdown when browser closes ─────────────────────────────
+_last_heartbeat = time.time()
+_HEARTBEAT_TIMEOUT = 15  # seconds without heartbeat before shutdown
+
+
+def _watchdog():
+    """Background thread: shutdown server if no heartbeat received."""
+    while True:
+        time.sleep(3)
+        if time.time() - _last_heartbeat > _HEARTBEAT_TIMEOUT:
+            print('\n[Server] No browser heartbeat — shutting down.')
+            os._exit(0)
+
+
+@app.route('/api/heartbeat', methods=['POST'])
+def heartbeat():
+    global _last_heartbeat
+    _last_heartbeat = time.time()
+    return '', 204
+
+
+# ── Entry point ───────────────────────────────────────────────────────────────
 if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 5001))
-    app.run(debug=True, port=port)
+    import webbrowser
+
+    port = int(os.environ.get('PORT', 5002))
+    auto_shutdown = os.environ.get('AUTO_SHUTDOWN', '1') == '1'
+
+    if auto_shutdown and os.environ.get('WERKZEUG_RUN_MAIN') != 'true':
+        threading.Thread(target=_watchdog, daemon=True).start()
+
+    app.run(debug=False, port=port)

@@ -24,11 +24,11 @@ $PY -c "import flask" 2>/dev/null || $PY -m pip install -r requirements.txt
 lsof -ti:$PORT 2>/dev/null | xargs kill -9 2>/dev/null
 
 echo "Starting White OLED EL Spectrum Fitter on http://localhost:$PORT"
-echo "Press Ctrl+C to stop."
+echo "Server will auto-shutdown when you close the browser tab."
 echo ""
 
 # Open browser after short delay
 (sleep 2 && open "http://localhost:$PORT" 2>/dev/null || xdg-open "http://localhost:$PORT" 2>/dev/null) &
 
-# Start server
-$PY -c "from app import app; app.config['TEMPLATES_AUTO_RELOAD']=True; app.run(debug=False, port=$PORT)"
+# Start server (auto-shutdown enabled)
+PORT=$PORT $PY app.py

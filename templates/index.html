@@ -1630,6 +1630,9 @@ function downloadChart(divId, format) {
   onEmitterCountChange();
 })();
 
+/* ── Heartbeat: keep server alive while browser is open ───────────────────── */
+setInterval(() => { fetch('/api/heartbeat', { method: 'POST' }).catch(() => {}); }, 5000);
+
 /* ── Cleanup on tab close ──────────────────────────────────────────────────── */
 window.addEventListener('beforeunload', () => {
   if (sessionId) navigator.sendBeacon('/cleanup', new URLSearchParams({ session_id: sessionId }));
