@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""White OLED EL Spectrum Fitter — Flask web application."""
+"""SpectraFit-γ (Exciton Ratio Extractor) — Flask web application."""
 
 import io
 import os

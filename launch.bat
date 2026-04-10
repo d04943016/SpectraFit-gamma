@@ -1,5 +1,5 @@
 @echo off
-REM White OLED EL Spectrum Fitter — Windows launcher
+REM SpectraFit-γ — Windows launcher
 REM Double-click this file to start the server and open the browser
 
 cd /d "%~dp0"
@@ -17,7 +17,7 @@ if %errorlevel% neq 0 (
 REM Install dependencies if needed
 python -c "import flask" 2>nul || python -m pip install -r requirements.txt
 
-echo Starting White OLED EL Spectrum Fitter on http://localhost:%PORT%
+echo Starting SpectraFit-γ on http://localhost:%PORT%
 echo Server will auto-shutdown when you close the browser tab.
 echo.
 

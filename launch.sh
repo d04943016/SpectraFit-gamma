@@ -1,5 +1,5 @@
 #!/bin/bash
-# White OLED EL Spectrum Fitter — Linux launcher
+# SpectraFit-γ — Linux launcher
 # Run: chmod +x launch.sh && ./launch.sh
 
 cd "$(dirname "$0")"
@@ -19,7 +19,7 @@ fi
 # Install dependencies if needed
 $PY -c "import flask" 2>/dev/null || $PY -m pip install -r requirements.txt
 
-echo "Starting White OLED EL Spectrum Fitter on http://localhost:$PORT"
+echo "Starting SpectraFit-γ on http://localhost:$PORT"
 echo "Server will auto-shutdown when you close the browser tab."
 echo ""
 
