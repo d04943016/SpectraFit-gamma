@@ -357,6 +357,7 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
         <button class="mid-tab active" onclick="switchMidTab('tabOverviewContent', this)">Overview</button>
         <button class="mid-tab" onclick="switchMidTab('tabDetailContent', this)">Detail</button>
         <button class="mid-tab" onclick="switchMidTab('tabResultsContent', this)">Results</button>
+        <button class="mid-tab" onclick="switchMidTab('tabChromaticityContent', this)">Chromaticity</button>
       </div>
       <!-- Tab contents -->
       <div class="mid-tab-content active" id="tabOverviewContent">
@@ -386,18 +387,20 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
           </div>
           <div class="result-table-wrap">
             <div id="colorMetricsTableWrap"></div>
-            <div style="margin-top:.6rem;display:flex;align-items:center;gap:8px;margin-bottom:6px">
-              <span class="form-label" style="margin:0">Diagram:</span>
-              <select id="chromaticitySelect" class="form-input" style="width:auto;min-width:140px"
-                      onchange="renderChromaticityDiagram()">
-                <option value="cie1931">CIE 1931 (x, y)</option>
-                <option value="cie1960">CIE 1960 (u, v)</option>
-                <option value="cie1976">CIE 1976 (u', v')</option>
-              </select>
-            </div>
-            <div id="chromaticityChart"></div>
           </div>
         </div>
+      </div>
+      <div class="mid-tab-content" id="tabChromaticityContent">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+          <span class="form-label" style="margin:0">Color Space:</span>
+          <select id="chromaticitySelect" class="form-input" style="width:auto;min-width:140px"
+                  onchange="renderChromaticityDiagram()">
+            <option value="cie1931">CIE 1931 (x, y)</option>
+            <option value="cie1960">CIE 1960 (u, v)</option>
+            <option value="cie1976">CIE 1976 (u', v')</option>
+          </select>
+        </div>
+        <div id="chromaticityChart"></div>
       </div>
     </div>
   </div>
@@ -1498,10 +1501,11 @@ function switchMidTab(tabId, btn) {
   if (_lastFitData) {
     const cfg = getSettings();
     if (tabId === 'tabOverviewContent') renderOverviewChart(_lastFitData, cfg);
-    if (tabId === 'tabDetailContent') {
+    else if (tabId === 'tabDetailContent') {
       const idx = parseInt($('detailSelect').value) || 0;
       renderDetailChart(_lastFitData, idx, cfg);
     }
+    else if (tabId === 'tabChromaticityContent') renderChromaticityDiagram();
   }
 }
 
