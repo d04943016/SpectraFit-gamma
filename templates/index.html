@@ -449,19 +449,24 @@ body{background:var(--bg-page);color:var(--text-main);overflow:hidden}
         <span class="acc-title">Axis Ranges</span>
       </div>
       <div class="acc-body" id="accBodyAxes">
-        <div class="form-label" style="font-weight:600">Overview</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:6px">
-          <input type="number" id="ovXMin" class="form-input" placeholder="X min" onchange="onSettingChange()">
-          <input type="number" id="ovXMax" class="form-input" placeholder="X max" onchange="onSettingChange()">
-          <input type="number" id="ovYMin" class="form-input" placeholder="Y min" onchange="onSettingChange()">
-          <input type="number" id="ovYMax" class="form-input" placeholder="Y max" onchange="onSettingChange()">
+        <div id="axisRangesOverview">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
+            <input type="number" id="ovXMin" class="form-input" placeholder="X min" onchange="onSettingChange()">
+            <input type="number" id="ovXMax" class="form-input" placeholder="X max" onchange="onSettingChange()">
+            <input type="number" id="ovYMin" class="form-input" placeholder="Y min" onchange="onSettingChange()">
+            <input type="number" id="ovYMax" class="form-input" placeholder="Y max" onchange="onSettingChange()">
+          </div>
         </div>
-        <div class="form-label" style="font-weight:600">Detail</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
-          <input type="number" id="dtXMin" class="form-input" placeholder="X min" onchange="onSettingChange()">
-          <input type="number" id="dtXMax" class="form-input" placeholder="X max" onchange="onSettingChange()">
-          <input type="number" id="dtYMin" class="form-input" placeholder="Y min" onchange="onSettingChange()">
-          <input type="number" id="dtYMax" class="form-input" placeholder="Y max" onchange="onSettingChange()">
+        <div id="axisRangesDetail" style="display:none">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
+            <input type="number" id="dtXMin" class="form-input" placeholder="X min" onchange="onSettingChange()">
+            <input type="number" id="dtXMax" class="form-input" placeholder="X max" onchange="onSettingChange()">
+            <input type="number" id="dtYMin" class="form-input" placeholder="Y min" onchange="onSettingChange()">
+            <input type="number" id="dtYMax" class="form-input" placeholder="Y max" onchange="onSettingChange()">
+          </div>
+        </div>
+        <div id="axisRangesNone" style="display:none">
+          <p style="font-size:.78rem;color:var(--text-muted)">No chart on this tab.</p>
         </div>
         <div class="sec-gap"></div>
       </div>
@@ -1334,18 +1339,30 @@ function switchMidTab(tabId, btn) {
   document.querySelectorAll('.mid-tab').forEach(t => t.classList.remove('active'));
   $(tabId).classList.add('active');
   btn.classList.add('active');
-  // Switch trace styles to match active tab
+  // Switch right panel sections to match active tab
   const ovTs = $('overviewTraceStyles');
   const dtTs = $('detailTraceStyles');
+  const ovAx = $('axisRangesOverview');
+  const dtAx = $('axisRangesDetail');
+  const noAx = $('axisRangesNone');
   if (tabId === 'tabOverviewContent') {
     if (ovTs) ovTs.style.display = '';
     if (dtTs) dtTs.style.display = 'none';
+    if (ovAx) ovAx.style.display = '';
+    if (dtAx) dtAx.style.display = 'none';
+    if (noAx) noAx.style.display = 'none';
   } else if (tabId === 'tabDetailContent') {
     if (ovTs) ovTs.style.display = 'none';
     if (dtTs) dtTs.style.display = '';
+    if (ovAx) ovAx.style.display = 'none';
+    if (dtAx) dtAx.style.display = '';
+    if (noAx) noAx.style.display = 'none';
   } else {
     if (ovTs) ovTs.style.display = 'none';
     if (dtTs) dtTs.style.display = 'none';
+    if (ovAx) ovAx.style.display = 'none';
+    if (dtAx) dtAx.style.display = 'none';
+    if (noAx) noAx.style.display = '';
   }
   // Trigger resize for Plotly charts to render correctly when tab becomes visible
   setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
